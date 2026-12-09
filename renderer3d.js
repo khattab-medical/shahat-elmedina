@@ -464,31 +464,34 @@ function buildSignals(world) {
 // open as a place to sit.
 function buildBridge(b) {
   const g = new THREE.Group();
+  const bTop = new THREE.Group();
+  g.add(bTop);
+  R.bridgeTop = bTop;
   const concrete = new THREE.MeshLambertMaterial({ color: 0xb6b0a3 });
   const dark = new THREE.MeshLambertMaterial({ color: 0x8d8879 });
   const deck = new THREE.Mesh(new THREE.BoxGeometry((b.halfW * 2) / PX, 0.9, (b.halfD * 2) / PX), concrete);
   deck.position.y = 10.6;
-  top.add(deck);
+  bTop.add(deck);
   const rail = new THREE.Mesh(new THREE.BoxGeometry((b.halfW * 2) / PX, 0.7, 0.18), dark);
   rail.position.set(0, 11.4, (b.halfD / PX) - 0.1);
-  top.add(rail);
+  bTop.add(rail);
   const rail2 = rail.clone();
   rail2.position.z = -(b.halfD / PX) + 0.1;
-  top.add(rail2);
+  bTop.add(rail2);
   // The deck itself sits above the camera, so what the player actually sees
   // from the road is the girder edge and the joists under it.
   for (const dz of [-1, 1]) {
     const fascia = new THREE.Mesh(new THREE.BoxGeometry((b.halfW * 2) / PX, 3.4, 0.34), concrete);
     fascia.position.set(0, 8.5, dz * ((b.halfD / PX) - 0.17));
-    top.add(fascia);
+    bTop.add(fascia);
     const stripe = new THREE.Mesh(new THREE.BoxGeometry((b.halfW * 2) / PX, 0.4, 0.36), dark);
     stripe.position.set(0, 6.95, dz * ((b.halfD / PX) - 0.17));
-    top.add(stripe);
+    bTop.add(stripe);
   }
   for (let i = -2; i <= 2; i++) {
     const joist = new THREE.Mesh(new THREE.BoxGeometry((b.halfW * 2) / PX, 0.7, 0.5), dark);
     joist.position.set(0, 8.3, i * 1.7);
-    top.add(joist);
+    bTop.add(joist);
   }
   for (const dx of [-1, 1]) for (const dz of [-1, 1]) {
     const px = dx * ((b.halfW / PX) - 1.2), pz = dz * ((b.halfD / PX) - 1.0);
