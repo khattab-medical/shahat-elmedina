@@ -627,7 +627,7 @@
   /* ------------------------------ player ----------------------------- */
   const player = {
     x: 0, y: 0, vx: 0, vy: 0, r: 13, face: 1, walkT: 0, moving: false,
-    knockedT: 0, knockVx: 0, knockVy: 0, fallAngle: 0,
+    knockedT: 0, knockVx: 0, knockVy: 0, fallAngle: 0, vx: 0, vy: 0,
     energy: 100, begCool: 0, invuln: 0, hitFlash: 0, rest: false, dead: false
   };
 
@@ -916,13 +916,22 @@
     dx += jx; dy += jy;
     const mag = hyp(dx, dy);
     const sp = playerSpeed();
+    // ease into and out of the walk instead of snapping to full speed
+    let tvx = 0, tvy = 0;
     if (mag > 0.12) {
       dx /= Math.max(1, mag); dy /= Math.max(1, mag);
-      moveResolved(player, dx * sp * dt, dy * sp * dt, player.r);
+      tvx = dx * sp; tvy = dy * sp;
+    }
+    const accel = mag > 0.12 ? 6.5 : 11;
+    player.vx = lerp(player.vx || 0, tvx, Math.min(1, dt * accel));
+    player.vy = lerp(player.vy || 0, tvy, Math.min(1, dt * accel));
+    const speedNow = hyp(player.vx, player.vy);
+    if (speedNow > 3) {
+      moveResolved(player, player.vx * dt, player.vy * dt, player.r);
       player.moving = true;
-      player.walkT += dt * (6 + sp / 40);
-      if (Math.abs(dx) > 0.08) player.face = dx > 0 ? 1 : -1;
-      if (Math.random() < dt * 6) spawnParts(player.x, player.y + 16, 'rgba(210,200,170,.9)', 1);
+      player.walkT += dt * (2 + speedNow / 26);
+      if (Math.abs(player.vx) > 6) player.face = player.vx > 0 ? 1 : -1;
+      if (Math.random() < dt * 6 && speedNow > sp * 0.5) spawnParts(player.x, player.y + 16, 'rgba(210,200,170,.9)', 1);
     } else {
       player.moving = false;
       player.walkT += dt * 1.4;
