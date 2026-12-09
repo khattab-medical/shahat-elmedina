@@ -546,19 +546,35 @@ function buildStation(st) {
 function buildNightGlow(world) {
   if (R.nightGlow) { R.scene.remove(R.nightGlow); R.nightGlow = null; }
   const geos = [];
+  // Lit windows are picked from the building's position, not Math.random, so every
+  // player sees the same lit windows. Idea from IsoCity's seeded window lighting
+  // (MIT, github.com/amilich/isometric-city).
+  const seeded = (seed, n) => { const v = Math.sin(seed + n * 12.9898) * 43758.5453; return v - Math.floor(v); };
   for (const b of world.buildings) {
     const cx = (b.x + b.w / 2) / PX, cz = (b.y + b.h / 2) / PX;
-    const n = 3 + Math.floor(Math.random() * 4);
+    const seed = Math.round(b.x) * 1000 + Math.round(b.y);
+    const n = 3 + Math.floor(seeded(seed, 1) * 4);
     for (let i = 0; i < n; i++) {
       const g = new THREE.PlaneGeometry(0.9, 0.7);
-      const ang = Math.random() * 6.28;
-      const h = 2 + Math.random() * 9;
+      const ang = seeded(seed, 10 + i) * 6.28;
+      const h = 2 + seeded(seed, 40 + i) * 9;
       g.rotateY(ang);
       g.translate(cx + Math.cos(ang) * (b.w / PX / 2 + 0.06), h, cz + Math.sin(ang) * (b.h / PX / 2 + 0.06));
       geos.push(g);
     }
   }
   const merged = mergeGeos(geos);
+  if (R.hospitalGlow) { R.scene.remove(R.hospitalGlow); R.hospitalGlow = null; }
+  if (world.hospital) {
+    // a soft red beacon over the hospital at night, so it can be found from afar
+    // (coloured glow for service buildings: idea from IsoCity, MIT)
+    const hg = new THREE.Mesh(new THREE.SphereGeometry(2.6, 16, 12),
+      new THREE.MeshBasicMaterial({ color: 0xff4d4d, transparent: true, opacity: 0, depthWrite: false }));
+    hg.position.set(world.hospital.cx / PX, 13.5, world.hospital.cy / PX);
+    hg.visible = false;
+    R.scene.add(hg);
+    R.hospitalGlow = hg;
+  }
   if (!merged) return;
   const mat = new THREE.MeshBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0.0, side: THREE.DoubleSide });
   R.nightGlow = new THREE.Mesh(merged, mat);
@@ -838,6 +854,10 @@ function applyTime(hour) {
   R.ambient.intensity = 0.22 + 0.16 * k;
 
   if (R.lampHeads) for (const b of R.lampHeads) b.visible = night > 0.25;
+  if (R.hospitalGlow) {
+    R.hospitalGlow.visible = night > 0.1;
+    R.hospitalGlow.material.opacity = night * (0.22 + 0.1 * Math.sin(R.t * 2));
+  }
   if (R.nightGlow) {
     R.nightGlow.visible = night > 0.05;
     R.nightGlow.material.opacity = night * 0.95;

@@ -96,3 +96,10 @@ file was copied into this game; the code here was written for it.
   `tryChat` / `streetChatTick` in `game.js`, with our own bubble lines.
   Also noted: their traffic system has no pedestrian phase at all (green,
   yellow, green, yellow), so our all-red walking window stays as it is.
+- **IsoCity** again (same repo, MIT): (1) lit windows chosen from a seeded
+  function of the building's position (`lightingSystem.ts` `pseudoRandom`), so
+  every player sees the same lit windows; (2) a coloured glow on service
+  buildings at night, here a soft pulsing red beacon on the hospital. Rewritten
+  for our 3D renderer in `renderer3d.js`; no code or art copied. Their art is
+  2D sprite sheets for an isometric canvas and does not fit our 3D city, so none
+  of it is used.
