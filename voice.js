@@ -100,6 +100,8 @@
     if (!d || d.id !== pid) return;              // topic and sender must agree
     if (V.blocked.has(pid)) return;              // blocked players are never wired up
     if (d.to && d.to !== V.myId) return;
+    const seenRec = V.peers.get(pid);
+    if (seenRec) seenRec.seen = Date.now();
 
     if (d.k === 'hi') {
       if (!V.peers.has(pid)) {
@@ -132,7 +134,7 @@
     if (rec) { if (name) rec.name = name; return rec; }
     if (typeof RTCPeerConnection === 'undefined') { V.err = 'المتصفح مش بيدعم المكالمة'; return null; }
     const pc = new RTCPeerConnection({ iceServers: ICE });
-    rec = { id: pid, pc: pc, audio: null, talk: false, name: name || '' };
+    rec = { id: pid, pc: pc, audio: null, talk: false, name: name || '', seen: Date.now() };
     if (V.stream) for (const tr of V.stream.getTracks()) { try { pc.addTrack(tr, V.stream); } catch (e) {} }
     pc.onicecandidate = (e) => { if (e.candidate) send({ k: 'ice', to: pid, c: e.candidate.toJSON ? e.candidate.toJSON() : e.candidate }); };
     pc.ontrack = (e) => {
@@ -494,4 +496,17 @@
 
   // If the room drops offline, close voice so a half-dead call never lingers.
   setInterval(() => { if (V.on && !net()) V.leave(); }, 4000);
+
+  // A player who stops saying hi for half a minute is gone: drop them quietly.
+  setInterval(() => {
+    if (!V.on) return;
+    const now = Date.now();
+    for (const pid of Array.from(V.peers.keys())) {
+      const rec = V.peers.get(pid);
+      if (rec && now - (rec.seen || 0) > 28000) dropPeer(pid);
+    }
+  }, 5000);
+
+  // Closing the tab says goodbye, so nobody keeps a dead call open.
+  window.addEventListener('pagehide', () => { if (V.on) { send({ k: 'bye' }); V.on = false; } });
 })();
