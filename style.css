@@ -311,15 +311,14 @@ body.watching .hud-missions { display: none; }
   box-shadow: 2px 2px 4px rgba(10, 18, 30, .18);
 }
 
-/* very small phones (360px and under): keep the top bar on one row */
-@media (max-width:380px){
-  .hud-top{gap:4px;left:6px;right:6px}
+/* small phones (480px and under): the whole top bar on one row, nothing clipped */
+@media (max-width:480px){
+  .hud-top{gap:5px;left:6px;right:6px}
   .pill{padding:5px 8px;font-size:13px}
   .pill.coins b{font-size:15px}
-  .pill.net{padding:6px}
-  /* keep the connection words for screen readers, show only the dot */
-  .pill.net b{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-  .lvl{min-width:64px}
+  .pill.net{padding:5px 8px}
+  .pill.net b{font-size:11px}
+  .lvl{min-width:58px}
 }
 
 /* ---------- voice (push to talk) ---------- */

@@ -1005,9 +1005,10 @@
     if (!pill) return;
     pill.classList.remove('on', 'off', 'wait');
     const txt = document.getElementById('hud-net-txt');
+    const tight = window.innerWidth <= 480;   // small phones: the dot already says we are online
     if (status === 'online') {
       pill.classList.add('on');
-      txt.textContent = n > 0 ? ('معاك ' + (n + 1) + ' هنا') : 'متصل — لوحدك هنا';
+      txt.textContent = tight ? (n > 0 ? ('معاك ' + (n + 1)) : 'لوحدك') : (n > 0 ? ('معاك ' + (n + 1) + ' هنا') : 'متصل — لوحدك هنا');
     } else if (status === 'connecting') {
       pill.classList.add('wait');
       txt.textContent = 'بيتصل…';
