@@ -31,7 +31,7 @@
   /* ------------------------------ save ------------------------------- */
   const SAVE_KEY = 'beggar_city_v1';
   const fresh = () => ({
-    name: '', cls: null, coins: 20, xp: 0, level: 1, energy: 100, maxEnergy: 100,
+    name: '', cls: null, coins: 20, hearts: 3, maxHearts: 3, xp: 0, level: 1, energy: 100, maxEnergy: 100,
     inventory: [], missions: {}, stats: { collected: 0, begs: 0, carBegs: 0, bought: 0, earned: 0, hits: 0 },
     day: 1, time: 0.34, soundOn: true, started: false, best: 0
   });
@@ -241,6 +241,27 @@
     }
     world.lights = INTERSECTIONS.map((i) => ({ x: i.x, y: i.y }));
 
+    // the hospital: one marked building near the start, with a door on the street side
+    world.hospital = null;
+    let pickB = null, bestD = 1e9;
+    for (const b of world.buildings) {
+      if (b.w < 140 || b.h < 120) continue;
+      const d = hyp(b.x + b.w / 2 - (ROADS_X[0] + ROAD_HALF + 24), b.y + b.h / 2 - 780);
+      if (d < bestD) { bestD = d; pickB = b; }
+    }
+    if (pickB) {
+      pickB.hospital = true;
+      pickB.color = '#e8eef7';
+      pickB.roof = '#c9553f';
+      world.hospital = {
+        rect: pickB,
+        doorX: pickB.x + pickB.w / 2,
+        doorY: pickB.y + pickB.h + 26,
+        cx: pickB.x + pickB.w / 2,
+        cy: pickB.y + pickB.h / 2
+      };
+    }
+
     // street props: trees, planters, bins along the sidewalks
     world.props.length = 0;
     const addProp = (x, y) => {
@@ -302,13 +323,15 @@
       y: vertical ? rnd(0, WORLD.h) : lane,
       speed: rnd(170, 235), v: 0,
       color: pick(['#e05a4f', '#3f7fd6', '#f0a92c', '#43a86a', '#8a63c9', '#e8e8ee', '#2b3444']),
-      kind: 'car', cool: 0, hitCool: 0
+      kind: 'car', cool: 0, hitCool: 0, bumpCool: 0
     };
     return car;
   }
 
   function spawnCoin(x, y) {
-    world.coins.push({ x: x, y: y, phase: rnd(0, TAU), v: rndi(1, 3), born: 0 });
+    const p = { x: x, y: y };
+    if (SOLIDS.length) resolveCircle(p, 16, false);
+    world.coins.push({ x: p.x, y: p.y, phase: rnd(0, TAU), v: rndi(1, 3), born: 0 });
   }
 
   function randomSidewalkPoint() {
@@ -324,43 +347,109 @@
     for (let i = 0; i < 30; i++) world.peds.push(makePed());
     world.cars.length = 0;
     for (let i = 0; i < 16; i++) world.cars.push(makeCar());
+    rebuildColliders();
     world.coins.length = 0;
     for (let i = 0; i < 16; i++) { const p = randomSidewalkPoint(); spawnCoin(p.x, p.y); }
   }
 
   /* ----------------------------- collision --------------------------- */
-  function circleRect(cx, cy, r, rect) {
-    const nx = clamp(cx, rect.x, rect.x + rect.w);
-    const ny = clamp(cy, rect.y, rect.y + rect.h);
-    const dx = cx - nx, dy = cy - ny;
-    return dx * dx + dy * dy < r * r ? { nx, ny, dx, dy } : null;
-  }
-
-  function solidRects() {
-    const out = [];
-    for (const b of world.buildings) out.push(b);
-    for (const s of world.stalls) out.push(s);
-    return out;
-  }
+  // Everything that reads as solid: buildings, stalls, benches (rects) and
+  // poles, trees, planters, bins, the fountain (circles). Cars are handled
+  // separately because they move.
   let SOLIDS = [];
+  let CIRCLES = [];
 
-  function resolveCircle(ent, r) {
-    for (const rect of SOLIDS) {
-      const hit = circleRect(ent.x, ent.y, r, rect);
-      if (hit) {
-        const d = hyp(hit.dx, hit.dy) || 0.001;
-        const push = r - d;
-        ent.x += (hit.dx / d) * push;
-        ent.y += (hit.dy / d) * push;
-      }
+  function carRect(c) {
+    const hw = c.axis === 'v' ? 34 : 62;
+    const hh = c.axis === 'v' ? 62 : 34;
+    return { x: c.x - hw, y: c.y - hh, w: hw * 2, h: hh * 2 };
+  }
+
+  function rebuildColliders() {
+    SOLIDS = [];
+    CIRCLES = [];
+    for (const b of world.buildings) SOLIDS.push({ x: b.x, y: b.y, w: b.w, h: b.h });
+    for (const s of world.stalls) SOLIDS.push({ x: s.x, y: s.y, w: s.w, h: s.h });
+    for (const b of world.benches) SOLIDS.push({ x: b.x - 26, y: b.y - 12, w: 52, h: 24 });
+    for (const l of world.lamps) CIRCLES.push({ x: l.x, y: l.y, r: 8 });
+    for (const t of world.trees) CIRCLES.push({ x: t.x, y: t.y, r: 16 });
+    for (const p of world.props) CIRCLES.push({ x: p.x, y: p.y, r: p.kind === 'tree' ? 14 : 11 });
+    if (world.fountain) CIRCLES.push({ x: world.fountain.x, y: world.fountain.y, r: world.fountain.r });
+  }
+
+  // Push a circle out of a rect. Handles the case where the centre is already
+  // inside the rect (walks out the nearest edge) instead of dividing by zero.
+  function pushOutRect(ent, r, rect) {
+    const cx = clamp(ent.x, rect.x, rect.x + rect.w);
+    const cy = clamp(ent.y, rect.y, rect.y + rect.h);
+    const dx = ent.x - cx, dy = ent.y - cy;
+    const d2 = dx * dx + dy * dy;
+    if (d2 >= r * r) return false;
+    if (d2 > 1e-6) {
+      const d = Math.sqrt(d2), push = r - d;
+      ent.x += (dx / d) * push;
+      ent.y += (dy / d) * push;
+    } else {
+      const left = ent.x - rect.x, right = rect.x + rect.w - ent.x;
+      const top = ent.y - rect.y, bottom = rect.y + rect.h - ent.y;
+      const m = Math.min(left, right, top, bottom);
+      if (m === left) ent.x = rect.x - r;
+      else if (m === right) ent.x = rect.x + rect.w + r;
+      else if (m === top) ent.y = rect.y - r;
+      else ent.y = rect.y + rect.h + r;
     }
-    for (const t of world.trees) {
-      const dx = ent.x - t.x, dy = ent.y - t.y;
-      const d = hyp(dx, dy), min = r + 12;
-      if (d < min && d > 0.001) { ent.x += (dx / d) * (min - d); ent.y += (dy / d) * (min - d); }
+    return true;
+  }
+
+  function pushOutCircle(ent, r, c) {
+    const dx = ent.x - c.x, dy = ent.y - c.y;
+    const min = r + c.r;
+    const d = hyp(dx, dy);
+    if (d >= min) return false;
+    if (d > 1e-6) { ent.x += (dx / d) * (min - d); ent.y += (dy / d) * (min - d); }
+    else ent.x += min;   // dead centre: pick a side
+    return true;
+  }
+
+  // Two passes so a corner between two solids settles instead of jittering.
+  function resolveCircle(ent, r, includeCars) {
+    for (let pass = 0; pass < 2; pass++) {
+      let hitAny = false;
+      for (const rect of SOLIDS) if (pushOutRect(ent, r, rect)) hitAny = true;
+      for (const c of CIRCLES) if (pushOutCircle(ent, r, c)) hitAny = true;
+      if (includeCars) for (const car of world.cars) if (pushOutRect(ent, r, carRect(car))) hitAny = true;
+      if (!hitAny) break;
     }
     ent.x = clamp(ent.x, 20, WORLD.w - 20);
     ent.y = clamp(ent.y, 20, WORLD.h - 20);
+  }
+
+  // Move in steps of at most 5px and resolve after each one, so a fast player
+  // or a long frame can never jump across a car or a pole.
+  function moveResolved(ent, dx, dy, r) {
+    const dist = hyp(dx, dy);
+    if (dist < 0.0001) { resolveCircle(ent, r, true); return; }
+    const steps = Math.max(1, Math.ceil(dist / 5));
+    for (let i = 0; i < steps; i++) {
+      ent.x += dx / steps;
+      ent.y += dy / steps;
+      resolveCircle(ent, r, true);
+    }
+  }
+
+  // How deep the player is inside anything solid right now (0 means free).
+  function playerPenetration() {
+    let worst = 0;
+    const test = (rect) => {
+      const cx = clamp(player.x, rect.x, rect.x + rect.w);
+      const cy = clamp(player.y, rect.y, rect.y + rect.h);
+      const d = hyp(player.x - cx, player.y - cy);
+      worst = Math.max(worst, player.r - d);
+    };
+    for (const rect of SOLIDS) test(rect);
+    for (const car of world.cars) test(carRect(car));
+    for (const c of CIRCLES) worst = Math.max(worst, player.r + c.r - hyp(player.x - c.x, player.y - c.y));
+    return Math.round(worst * 100) / 100;
   }
 
   /* ------------------------------- net -------------------------------- */
@@ -538,14 +627,15 @@
   /* ------------------------------ player ----------------------------- */
   const player = {
     x: 0, y: 0, vx: 0, vy: 0, r: 13, face: 1, walkT: 0, moving: false,
+    knockedT: 0, knockVx: 0, knockVy: 0, fallAngle: 0,
     energy: 100, begCool: 0, invuln: 0, hitFlash: 0, rest: false, dead: false
   };
 
   function playerSpeed() {
     const c = CLASS_INFO[S.cls] || CLASS_INFO.street;
-    let sp = 168 * c.speed;
-    if (has('cap')) sp *= 1.05;
-    if (has('shoes')) sp *= 1.18;
+    let sp = 104 * c.speed;          // walking pace, not a sprint
+    if (has('cap')) sp *= 1.03;
+    if (has('shoes')) sp *= 1.10;    // the shoes are a nudge, not a return to sprinting
     if (player.energy <= 0) sp *= 0.62;
     return sp;
   }
@@ -707,19 +797,128 @@
   }
 
   /* ------------------------------ updates ----------------------------- */
+  const KNOCK_TIME = 1.3;
+  const HIT_COIN_COST = 2;        // coins lost per hit
+  const HEAL_PER_HEART = 3;       // hospital price per heart, cheaper than the emergency
+  const EMERGENCY_FEE = 8;        // what the hospital takes after you pass out
+
+  function hospitalize() {
+    player.dead = true;
+    player.knockedT = 0;
+    player.fallAngle = 0;
+    player.knockVx = 0;
+    player.knockVy = 0;
+    const fee = Math.min(S.coins, EMERGENCY_FEE);
+    if (fee > 0) addCoins(-fee);
+    S.hearts = S.maxHearts || 3;
+    const h = world.hospital;
+    if (h) { player.x = h.doorX; player.y = h.doorY; }
+    const feeEl = $('hosp-fee');
+    if (feeEl) feeEl.textContent = fee > 0 ? (fee + ' عملة') : 'مجانًا';
+    const m = $('modal-hospital');
+    if (m) m.classList.add('open');
+    toast('ودوك المستشفى', 'bad');
+    updateHud();
+    saveGame();
+  }
+
+  function leaveHospital() {
+    player.dead = false;
+    player.invuln = 2.5;
+    const m = $('modal-hospital');
+    if (m) m.classList.remove('open');
+    toast('قومت بالسلامة، خد بالك من العربيات', 'good');
+    updateHud();
+    saveGame();
+  }
+
+  function healAtHospital() {
+    if (player.dead) return;
+    if ((S.hearts | 0) >= (S.maxHearts || 3)) { toast('صحتك كاملة', 'good'); return; }
+    if (S.coins < HEAL_PER_HEART) { toast('مش معاك ' + HEAL_PER_HEART + ' عملات', 'bad'); Sfx.no(); return; }
+    addCoins(-HEAL_PER_HEART);
+    S.hearts = Math.min(S.maxHearts || 3, (S.hearts | 0) + 1);
+    pushFloat(player.x, player.y - 40, '+1 قلب', '#7ef0a0');
+    Sfx.coin();
+    toast('اتعالجت، -' + HEAL_PER_HEART + ' عملات', 'good');
+    updateHud();
+    saveGame();
+  }
+
+  function updateHospitalPanel() {
+    const panel = $('hosp-panel');
+    if (!panel) return;
+    const h = world.hospital;
+    const near = !!h && !player.dead && hyp(player.x - h.doorX, player.y - h.doorY) < 78;
+    if (near !== panel.classList.contains('on')) panel.classList.toggle('on', near);
+    if (!near) return;
+    const btn = $('hosp-heal');
+    if (btn) {
+      const full = (S.hearts | 0) >= (S.maxHearts || 3);
+      btn.textContent = full ? 'صحتك كاملة' : ('اتعالج — ' + HEAL_PER_HEART + ' عملات للقلب');
+      btn.classList.toggle('poor', !full && S.coins < HEAL_PER_HEART);
+    }
+  }
+
+  function knockPlayer(car, rect) {
+    player.invuln = 2.2;
+    player.hitFlash = 0.6;
+    player.knockedT = KNOCK_TIME;
+    const cx = rect.x + rect.w / 2, cy = rect.y + rect.h / 2;
+    let sx = player.x - cx, sy = player.y - cy;
+    if (Math.abs(sx) < 1 && Math.abs(sy) < 1) { sx = car.axis === 'v' ? 1 : 0; sy = car.axis === 'v' ? 0 : 1; }
+    const m = hyp(sx, sy) || 1;
+    const push = 300;
+    player.knockVx = (sx / m) * push + (car.axis === 'h' ? car.dir * 110 : 0);
+    player.knockVy = (sy / m) * push + (car.axis === 'v' ? car.dir * 110 : 0);
+    const lost = Math.min(S.coins, HIT_COIN_COST);
+    if (lost > 0) addCoins(-lost);
+    S.hearts = Math.max(0, (S.hearts | 0) - 1);
+    S.stats.hits += 1;
+    pushFloat(player.x, player.y - 40, '-1 قلب', '#ff8b8b');
+    spawnParts(player.x, player.y - 8, '#ffd75e', 10);
+    Sfx.hit();
+    if (S.hearts <= 0) { updateHud(); hospitalize(); return; }
+    toast('عربية خبطتك! -1 قلب' + (lost ? (' و-' + lost + ' عملة') : ''), 'bad');
+    updateHud();
+    saveGame();
+  }
+
   function updatePlayer(dt) {
+    if (player.dead) { player.moving = false; return; }
+    if (player.knockedT > 0) {
+      player.knockedT = Math.max(0, player.knockedT - dt);
+      moveResolved(player, player.knockVx * dt, player.knockVy * dt, player.r);
+      const damp = Math.pow(0.05, dt);
+      player.knockVx *= damp;
+      player.knockVy *= damp;
+      player.moving = false;
+      const t = 1 - player.knockedT / KNOCK_TIME;
+      player.fallAngle = t < 0.3 ? (t / 0.3) * 1.3 : Math.max(0, 1.3 * (1 - (t - 0.3) / 0.7));
+      player.invuln = Math.max(0, player.invuln - dt);
+      player.hitFlash = Math.max(0, player.hitFlash - dt);
+      if (player.knockedT <= 0) { player.fallAngle = 0; toast('قومت تاني، خد بالك من العربيات', 'good'); }
+      return;
+    }
     let dx = 0, dy = 0;
     if (keys['a'] || keys['arrowleft']) dx -= 1;
     if (keys['d'] || keys['arrowright']) dx += 1;
     if (keys['w'] || keys['arrowup']) dy -= 1;
     if (keys['s'] || keys['arrowdown']) dy += 1;
-    dx += joy.x; dy += joy.y;
+    // analog stick: a small push is a small step (curved response, soft dead zone)
+    let jx = joy.x, jy = joy.y;
+    const jm = hyp(jx, jy);
+    if (jm > 0) {
+      const shaped = Math.pow(Math.min(1, jm), 1.7);
+      jx = (jx / jm) * shaped;
+      jy = (jy / jm) * shaped;
+    }
+    dx += jx; dy += jy;
     const mag = hyp(dx, dy);
     const sp = playerSpeed();
     if (mag > 0.12) {
       dx /= Math.max(1, mag); dy /= Math.max(1, mag);
-      player.x += dx * sp * dt;
-      player.y += dy * sp * dt;
+      moveResolved(player, dx * sp * dt, dy * sp * dt, player.r);
       player.moving = true;
       player.walkT += dt * (6 + sp / 40);
       if (Math.abs(dx) > 0.08) player.face = dx > 0 ? 1 : -1;
@@ -728,7 +927,7 @@
       player.moving = false;
       player.walkT += dt * 1.4;
     }
-    resolveCircle(player, player.r);
+    resolveCircle(player, player.r, true);
     player.begCool = Math.max(0, player.begCool - dt);
     player.invuln = Math.max(0, player.invuln - dt);
     player.hitFlash = Math.max(0, player.hitFlash - dt);
@@ -777,6 +976,7 @@
         const d = ((c.axis === 'v' ? o.y - c.y : o.x - c.x)) * c.dir;
         if (d > 0 && d < 120) want = Math.min(want, Math.max(0, (d - 60) * 3));
       }
+      if (c.bumpCool > 0) c.bumpCool -= dt;
       c.v = lerp(c.v, want, Math.min(1, dt * 4.5));
       if (c.axis === 'v') {
         c.y += c.dir * c.v * dt;
@@ -787,23 +987,48 @@
         if (c.dir > 0 && c.x > WORLD.w + 240) { c.x = -240; c.cool = 0; }
         if (c.dir < 0 && c.x < -240) { c.x = WORLD.w + 240; c.cool = 0; }
       }
-      // hit the player
-      if (c.v > 55 && player.invuln <= 0) {
-        const hw = c.axis === 'v' ? 34 : 62, hh = c.axis === 'v' ? 62 : 34;
-        if (Math.abs(player.x - c.x) < hw + player.r && Math.abs(player.y - c.y) < hh + player.r) {
-          player.invuln = 1.8;
-          player.hitFlash = 0.6;
-          const lost = Math.min(S.coins, 3);
-          addCoins(-lost);
-          S.stats.hits += 1;
-          const away = player.x < c.x ? -1 : 1;
-          player.x += away * 26;
-          player.y += (player.y < c.y ? -18 : 18);
-          pushFloat(player.x, player.y - 40, lost ? '-' + lost : 'خد بالك!', '#ff8b8b');
-          Sfx.hit();
-          toast('عربية خبطتك! خد بالك وانت في الشارع', 'bad');
+      // a car that reaches the player knocks them down (swept, so a fast car cannot skip over them)
+      if (c.v > 40 && player.invuln <= 0 && player.knockedT <= 0 && !player.dead) {
+        const rect = carRect(c);
+        const travelled = c.v * dt;
+        const samples = Math.max(1, Math.ceil(travelled / 8));
+        for (let s = 0; s <= samples; s++) {
+          const back = travelled * (1 - s / samples);
+          const rr = {
+            x: rect.x - (c.axis === 'h' ? c.dir * back : 0),
+            y: rect.y - (c.axis === 'v' ? c.dir * back : 0),
+            w: rect.w, h: rect.h
+          };
+          const cx = clamp(player.x, rr.x, rr.x + rr.w);
+          const cy = clamp(player.y, rr.y, rr.y + rr.h);
+          if (hyp(player.x - cx, player.y - cy) < player.r) { knockPlayer(c, rr); break; }
         }
       }
+    }
+    // cars bump into each other instead of driving through (a few passes settle a junction)
+    for (let pass = 0; pass < 3; pass++) {
+    for (let i = 0; i < world.cars.length; i++) {
+      for (let j = i + 1; j < world.cars.length; j++) {
+        const a = world.cars[i], b2 = world.cars[j];
+        const ra = carRect(a), rb = carRect(b2);
+        const ox = Math.min(ra.x + ra.w, rb.x + rb.w) - Math.max(ra.x, rb.x);
+        const oy = Math.min(ra.y + ra.h, rb.y + rb.h) - Math.max(ra.y, rb.y);
+        if (ox <= 0 || oy <= 0) continue;
+        if (ox < oy) {
+          const s = (ra.x + ra.w / 2 < rb.x + rb.w / 2 ? -1 : 1) * (ox / 2 + 0.6);
+          a.x += s; b2.x -= s;
+        } else {
+          const s = (ra.y + ra.h / 2 < rb.y + rb.h / 2 ? -1 : 1) * (oy / 2 + 0.6);
+          a.y += s; b2.y -= s;
+        }
+        a.v = Math.min(a.v, 25); b2.v = Math.min(b2.v, 25);
+        if (a.bumpCool <= 0 && b2.bumpCool <= 0) {
+          a.bumpCool = b2.bumpCool = 1.2;
+          spawnParts((ra.x + ra.w / 2 + rb.x + rb.w / 2) / 2, (ra.y + ra.h / 2 + rb.y + rb.h / 2) / 2, '#ffd75e', 8);
+          Sfx.no();
+        }
+      }
+    }
     }
   }
 
@@ -1301,11 +1526,19 @@
         ctx.beginPath(); ctx.ellipse(player.x, player.y + 1, 17, 7, 0, 0, TAU); ctx.stroke();
         ctx.restore();
         ctx.globalAlpha = blink ? 0.45 : 1;
+        const fall = player.fallAngle || 0;
+        if (fall > 0.01) {
+          ctx.save();
+          ctx.translate(player.x, player.y);
+          ctx.rotate(fall * (player.face >= 0 ? 1 : -1));
+          ctx.translate(-player.x, -player.y);
+        }
         drawPerson(ctx, player.x, player.y, {
           skin: '#e8b98c', cloth: '#2b3444', face: player.face, walkT: player.walkT,
           moving: player.moving, hat: has('cap'), hatColor: '#e05a4f',
           bag: has('bag'), shoes: has('shoes') ? '#ffd75e' : null, pants: '#3b4a63'
         });
+        if (fall > 0.01) ctx.restore();
         ctx.globalAlpha = 1;
         if (player.rest) {
           ctx.fillStyle = 'rgba(255,255,255,.85)';
@@ -1393,7 +1626,7 @@
   }
 
   const el = {
-    coins: $('hud-coins'), level: $('hud-level'), xp: $('hud-xp'), xpTxt: $('hud-xp-txt'),
+    coins: $('hud-coins'), hearts: $('hud-hearts'), level: $('hud-level'), xp: $('hud-xp'), xpTxt: $('hud-xp-txt'),
     energy: $('hud-energy'), clock: $('hud-clock'), sun: $('hud-sun'),
     missionText: $('hud-mission-text'), shopList: $('shop-list'), shopCoins: $('shop-coins'),
     missionsList: $('missions-list'), best: $('menu-best'), nameInput: $('input-name')
@@ -1403,6 +1636,12 @@
 
   function updateHud() {
     el.coins.textContent = fmt(S.coins);
+    if (el.hearts) {
+      const h = Math.max(0, S.hearts | 0);
+      let html = '';
+      for (let i = 0; i < (S.maxHearts || 3); i++) html += '<svg class="ic hrt' + (i < h ? ' on' : '') + '"><use href="#i-heart"/></svg>';
+      if (el.hearts.dataset.h !== html) { el.hearts.innerHTML = html; el.hearts.dataset.h = html; }
+    }
     el.level.textContent = S.level;
     const need = S.level * 100;
     el.xp.style.width = Math.min(100, (S.xp / need) * 100) + '%';
@@ -1541,6 +1780,10 @@
   $('btn-watch').onclick = () => toggleModal('modal-watch');
   $('btn-watch-stop').onclick = () => stopWatch();
   $('btn-pause').onclick = () => toggleModal('modal-pause');
+  const hospHealBtn = $('hosp-heal');
+  if (hospHealBtn) hospHealBtn.onclick = () => healAtHospital();
+  const hospOkBtn = $('hosp-ok');
+  if (hospOkBtn) hospOkBtn.onclick = () => leaveHospital();
   const shareBtn = $('btn-share');
   if (shareBtn) shareBtn.onclick = () => shareGame();
   $('btn-pause-menu').onclick = () => {
@@ -1624,14 +1867,14 @@
   function startGame(isNew) {
     if (isNew) {
       buildWorld();
-      SOLIDS = solidRects();
+      rebuildColliders();
       resetEntities();
       player.x = ROADS_X[0] + ROAD_HALF + 24;
       player.y = 780;
       player.energy = S.energy = S.maxEnergy;
     } else {
       buildWorld();
-      SOLIDS = solidRects();
+      rebuildColliders();
       resetEntities();
       player.x = ROADS_X[0] + ROAD_HALF + 24;
       player.y = 780;
@@ -1670,9 +1913,10 @@
         const nc = window.Net.count();
         if (nc !== lastNetCount) { lastNetCount = nc; netPill('online', nc); }
       }
+      updateCars(dt);            // cars first, so a car that reaches the player knocks them down
       if (!watchId) updatePlayer(dt);
       updatePeds(dt);
-      updateCars(dt);
+      updateHospitalPanel();
       updateCoins(dt);
       updateFx(dt);
       S.time += dt / DAY_SECONDS;
@@ -1793,6 +2037,42 @@
     moveTo: (x, y) => { player.x = x; player.y = y; },
     running: () => running && !paused,
     watchId: () => watchId,
+    penetration: () => playerPenetration(),
+    hearts: () => ({ hearts: S.hearts, max: S.maxHearts, dead: !!player.dead }),
+    hurt: () => { if (!player.dead) knockPlayer({ axis: 'h', dir: 1 }, { x: player.x - 40, y: player.y - 30, w: 80, h: 60 }); },
+    hospital: () => (world.hospital ? { x: Math.round(world.hospital.doorX), y: Math.round(world.hospital.doorY), cx: Math.round(world.hospital.cx), cy: Math.round(world.hospital.cy) } : null),
+    heal: () => healAtHospital(),
+    leaveHospital: () => leaveHospital(),
+    knocked: () => ({ t: Math.round(player.knockedT * 100) / 100, fall: Math.round((player.fallAngle || 0) * 100) / 100, invuln: Math.round(player.invuln * 100) / 100 }),
+    putInRoad: () => {
+      const c = world.cars[0];
+      player.x = c.x + (c.axis === 'h' ? c.dir * 260 : 0);
+      player.y = c.y + (c.axis === 'v' ? c.dir * 260 : 0);
+    },
+    colliders: () => ({ rects: SOLIDS.length, circles: CIRCLES.length, cars: world.cars.length }),
+    carOverlaps: () => {
+      let n = 0;
+      for (let i = 0; i < world.cars.length; i++) {
+        for (let j = i + 1; j < world.cars.length; j++) {
+          const ra = carRect(world.cars[i]), rb = carRect(world.cars[j]);
+          const ox = Math.min(ra.x + ra.w, rb.x + rb.w) - Math.max(ra.x, rb.x);
+          const oy = Math.min(ra.y + ra.h, rb.y + rb.h) - Math.max(ra.y, rb.y);
+          if (ox > 1 && oy > 1) n++;
+        }
+      }
+      return n;
+    },
+    carInfo: () => world.cars.map((c) => ({ x: Math.round(c.x), y: Math.round(c.y), axis: c.axis, dir: c.dir, v: Math.round(c.v) })),
+    nearestSolid: (kind) => {
+      let best = null, bd = 1e9;
+      const list = kind === 'car' ? world.cars.map(carRect) : SOLIDS;
+      for (const r of list) {
+        const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+        const d = hyp(cx - player.x, cy - player.y);
+        if (d < bd) { bd = d; best = { x: Math.round(cx), y: Math.round(cy), d: Math.round(d) }; }
+      }
+      return best;
+    },
     watchTarget: () => { if (!watchId || !window.Net || !window.Net.players) return null; const w = window.Net.players.get(watchId); return w ? { x: w.x, y: w.y, name: w.name } : null; },
     startWatch: (id) => startWatch(id),
     openGift: (id) => openGift(id),

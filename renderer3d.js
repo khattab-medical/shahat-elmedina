@@ -566,7 +566,10 @@ function syncActors(dt, G) {
     const dx = p.x - R.lastPlayer.x, dy = p.y - R.lastPlayer.y;
     if (Math.abs(dx) + Math.abs(dy) > 0.6) R.face = Math.atan2(dx, dy);
     R.playerCh.obj.rotation.y = lerpAngle(R.playerCh.obj.rotation.y, R.face, dt * 10);
-    setWalking(R.playerCh, p.moving, 1);
+    const fall = p.fallAngle || 0;
+    R.playerCh.obj.rotation.z = fall * (p.face >= 0 ? 1 : -1);
+    R.playerCh.obj.position.y = -Math.sin(fall) * 0.12;
+    setWalking(R.playerCh, p.moving && fall < 0.05, 1);
     R.playerCh.mixer.update(dt);
     setShadow(px, pz, 0.85);
   }
