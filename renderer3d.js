@@ -447,6 +447,15 @@ function buildBridge(b) {
   }
   g.position.set(b.x / PX, 0, b.y / PX);
   R.cityGroup.add(g);
+  // the shade on the ground is what makes "under the bridge" read at this
+  // camera height: the deck itself sits above the camera.
+  const shade = new THREE.Mesh(
+    new THREE.PlaneGeometry((b.halfW * 2) / PX, (b.halfD * 2) / PX),
+    new THREE.MeshBasicMaterial({ color: 0x0b1420, transparent: true, opacity: 0.3, depthWrite: false })
+  );
+  shade.rotation.x = -Math.PI / 2;
+  shade.position.set(b.x / PX, 0.06, b.y / PX);
+  R.cityGroup.add(shade);
   // a mat under each group, so the shade reads as somebody's spot
   const rugMat = new THREE.MeshLambertMaterial({ color: 0x9a5f4a });
   for (const grp of (R.worldGroups || [])) {
