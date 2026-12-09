@@ -344,6 +344,8 @@ body.watching .hud-missions { display: none; }
 .vp-btn{min-height:34px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:#16232f;
   color:#dcecff;font-family:inherit;font-weight:700;font-size:12.5px;cursor:pointer}
 .vp-btn.warn{border-color:rgba(255,90,95,.45);color:#ffb3b6}
+.vp-tag{font-size:11px;color:#7fe3d6;white-space:nowrap}
+.vp-tag.bad{color:#ffb3b6}
 @media (max-width:380px){
   .ptt-bar{bottom:calc(180px + var(--safe-b));right:12px}
   .ptt{width:54px;height:54px}

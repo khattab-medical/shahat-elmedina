@@ -134,7 +134,7 @@
     if (rec) { if (name) rec.name = name; return rec; }
     if (typeof RTCPeerConnection === 'undefined') { V.err = 'المتصفح مش بيدعم المكالمة'; return null; }
     const pc = new RTCPeerConnection({ iceServers: ICE });
-    rec = { id: pid, pc: pc, audio: null, talk: false, name: name || '', seen: Date.now() };
+    rec = { id: pid, pc: pc, audio: null, talk: false, name: name || '', seen: Date.now(), created: Date.now() };
     if (V.stream) for (const tr of V.stream.getTracks()) { try { pc.addTrack(tr, V.stream); } catch (e) {} }
     pc.onicecandidate = (e) => { if (e.candidate) send({ k: 'ice', to: pid, c: e.candidate.toJSON ? e.candidate.toJSON() : e.candidate }); };
     pc.ontrack = (e) => {
@@ -334,6 +334,7 @@
       box.appendChild(none);
       return;
     }
+    let stuck = 0;
     for (const p of list) {
       const row = document.createElement('div');
       row.className = 'vp-row';
@@ -341,6 +342,16 @@
       nm.className = 'vp-name';
       nm.textContent = p.name;
       row.appendChild(nm);
+      const rec = V.peers.get(p.id);
+      if (V.on && rec) {
+        const live = rec.pc.connectionState === 'connected';
+        const late = !live && Date.now() - (rec.created || 0) > 14000;
+        if (late) stuck++;
+        const tag = document.createElement('span');
+        tag.className = 'vp-tag' + (late ? ' bad' : '');
+        tag.textContent = live ? 'متصل' : (late ? 'مش قادرين نتصل' : 'بنتصل…');
+        row.appendChild(tag);
+      }
       const isBlocked = V.blocked.has(p.id);
       const b = document.createElement('button');
       b.type = 'button';
@@ -356,7 +367,16 @@
       row.appendChild(r);
       box.appendChild(row);
     }
+    if (stuck) {
+      const hint = document.createElement('div');
+      hint.className = 'vp-note bad';
+      hint.textContent = 'النت بينك وبين ' + stuck + ' لاعب مش عارفين نوصل الصوت. جرّبوا الاتنين على واي فاي، أو اقفلوا الصوت وافتحوه تاني.';
+      box.appendChild(hint);
+    }
   }
+
+  // keep the little connection words honest while the panel is open
+  setInterval(() => { if (document.getElementById('voice-peers')) paintPeers(); }, 4000);
 
   V.renderPanel = renderPanel;
   function renderPanel() {
