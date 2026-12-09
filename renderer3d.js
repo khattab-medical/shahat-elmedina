@@ -475,10 +475,10 @@ function buildBridge(b) {
   // camera height: the deck itself sits above the camera.
   const shade = new THREE.Mesh(
     new THREE.PlaneGeometry((b.halfW * 2) / PX, (b.halfD * 2) / PX),
-    new THREE.MeshBasicMaterial({ color: 0x0b1420, transparent: true, opacity: 0.42, depthWrite: false })
+    new THREE.MeshLambertMaterial({ color: 0x9a958a })
   );
   shade.rotation.x = -Math.PI / 2;
-  shade.position.set(b.x / PX, 0.06, b.y / PX);
+  shade.position.set(b.x / PX, 0.08, b.y / PX);
   R.cityGroup.add(shade);
   // a mat under each group, so the shade reads as somebody's spot
   const rugMat = new THREE.MeshLambertMaterial({ color: 0x9a5f4a });
