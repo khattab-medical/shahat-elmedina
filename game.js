@@ -1230,13 +1230,14 @@
     if (sayOn(p, kind)) world.bubbleCool = rnd(2.4, 5.5);
   }
   function drawBubble(ctx, x, y, text, t) {
+    window.__bubbleDraws = (window.__bubbleDraws || 0) + 1;
     const fs = 12, pad = 7;
     ctx.font = 'bold ' + fs + 'px Tahoma, sans-serif';
     const tw = ctx.measureText(text).width;
     const w = Math.min(190, tw + pad * 2), h = fs + 12;
     const bx = x - w / 2, by = y - 66 - h;
     ctx.globalAlpha = Math.min(1, t / 0.35);
-    ctx.fillStyle = 'rgba(255,255,255,.96)';
+    ctx.fillStyle = window.__bubbleDebug ? 'rgba(255,0,170,.95)' : 'rgba(255,255,255,.96)';
     rr(ctx, bx, by, w, h, 8); ctx.fill();
     ctx.beginPath();
     ctx.moveTo(x - 5, by + h - 1); ctx.lineTo(x + 5, by + h - 1); ctx.lineTo(x, by + h + 7);
