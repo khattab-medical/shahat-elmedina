@@ -4,6 +4,7 @@
   "description": "لعبة شحات المدينة: امشي في الشارع، اطلب من الناس، اجمع العملات واكبر في المدينة.",
   "lang": "ar",
   "dir": "rtl",
+  "id": "./",
   "start_url": "./index.html",
   "scope": "./",
   "display": "fullscreen",

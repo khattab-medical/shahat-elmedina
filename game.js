@@ -1541,6 +1541,8 @@
   $('btn-watch').onclick = () => toggleModal('modal-watch');
   $('btn-watch-stop').onclick = () => stopWatch();
   $('btn-pause').onclick = () => toggleModal('modal-pause');
+  const shareBtn = $('btn-share');
+  if (shareBtn) shareBtn.onclick = () => shareGame();
   $('btn-pause-menu').onclick = () => {
     saveGame();
     running = false; paused = false;
@@ -1698,6 +1700,22 @@
       if (hudT > 0.12) { hudT = 0; updateHud(); }
     }
     requestAnimationFrame(frame);
+  }
+
+  /* -------------------------------- share ----------------------------- */
+  function shareGame() {
+    const url = location.origin + location.pathname;
+    if (navigator.share) {
+      navigator.share({ title: 'شحات المدينة', text: 'العب معايا في شحات المدينة', url: url }).catch(() => {});
+      return;
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url)
+        .then(() => toast('اتنسخ اللينك، ابعته لصحابك', 'good'))
+        .catch(() => toast(url, 'good'));
+      return;
+    }
+    toast(url, 'good');
   }
 
   /* ------------------------------- install ---------------------------- */
