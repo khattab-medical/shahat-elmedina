@@ -2,7 +2,7 @@
    Navigations go to the network first so a new deploy is picked up, then fall back
    to the cached shell. Assets are served from cache and refreshed in the background. */
 const CACHE = 'beggar-city-shell-4';
-const SHELL = ['./', './index.html', './style.css', './game.js', './net.js', './renderer3d.js',
+const SHELL = ['./', './index.html', './style.css', './game.js', './net.js', './voice.js', './renderer3d.js',
   './manifest.webmanifest', './vendor/mqtt.min.js', './vendor/three.module.min.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png'];
 
