@@ -2490,6 +2490,22 @@
   window.__bc = {
     stamp: 0,
     sound: (name) => { if (Sfx[name]) Sfx[name](); return name; },
+    sfxProbe: (ms) => new Promise((res) => {
+      if (!Sfx.ready) { res({ ready: false, rms: 0, peak: 0 }); return; }
+      const an = Sfx.ctx.createAnalyser();
+      an.fftSize = 2048;
+      Sfx.master.connect(an);
+      const buf = new Float32Array(an.fftSize);
+      let peak = 0, sum = 0, n = 0;
+      const t0 = performance.now();
+      const step = () => {
+        an.getFloatTimeDomainData(buf);
+        for (let i = 0; i < buf.length; i++) { const v = Math.abs(buf[i]); if (v > peak) peak = v; sum += buf[i] * buf[i]; n++; }
+        if (performance.now() - t0 < (ms || 900)) requestAnimationFrame(step);
+        else { try { Sfx.master.disconnect(an); } catch (e) {} res({ ready: true, rms: +Math.sqrt(sum / Math.max(1, n)).toFixed(4), peak: +peak.toFixed(3) }); }
+      };
+      step();
+    }),
     sfx: () => ({
       ready: Sfx.ready, on: Sfx.on, state: Sfx.ctx ? Sfx.ctx.state : 'none',
       master: Sfx.master ? +Sfx.master.gain.value.toFixed(3) : null,
