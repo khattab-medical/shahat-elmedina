@@ -1,7 +1,7 @@
 /* شحات المدينة — offline shell + asset cache.
    Navigations go to the network first so a new deploy is picked up, then fall back
    to the cached shell. Assets are served from cache and refreshed in the background. */
-const CACHE = 'beggar-city-shell-2';
+const CACHE = 'beggar-city-shell-3';
 const SHELL = ['./', './index.html', './style.css', './game.js', './net.js', './renderer3d.js',
   './manifest.webmanifest', './vendor/mqtt.min.js', './vendor/three.module.min.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png'];
@@ -30,6 +30,20 @@ self.addEventListener('fetch', (e) => {
       caches.open(CACHE).then((c) => c.put('./index.html', copy)).catch(() => {});
       return res;
     }).catch(() => caches.match('./index.html').then((hit) => hit || caches.match('./'))));
+    return;
+  }
+
+  // Code and markup go to the network first, so a new deploy is what you get
+  // next time you open the game; big assets stay cache-first for speed.
+  const isCode = /\.(js|css|html|webmanifest)$/.test(url.pathname) || url.pathname.endsWith('/');
+  if (isCode) {
+    e.respondWith(fetch(req).then((res) => {
+      if (res && res.ok) {
+        const copy = res.clone();
+        caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
+      }
+      return res;
+    }).catch(() => caches.match(req)));
     return;
   }
 
