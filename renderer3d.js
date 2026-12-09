@@ -887,11 +887,49 @@ function frame(dt) {
   applyTime(hour);
   syncActors(dt, G);
   updateCamera(dt, G);
+  updateBubbles(G.world);
   R.renderer.render(R.scene, R.camera);
   R.frameCount = (R.frameCount || 0) + 1;
   if (R.frameCount === 45 && R.renderer.info.render.triangles === 0) {
     document.body.classList.remove('mode3d');
     if (window.__diag) window.__diag('الشاشة بتطلع فاضية: مفيش أي مجسمات ات رسمت. رجعنا لوضع 2D.');
+  }
+}
+
+/* ---------------------------- speech bubbles ------------------------
+   The characters talk in short bubbles. They are DOM elements pinned to the
+   character's head with the camera projection, so Arabic text stays crisp and
+   they never get buried under the world geometry. */
+const bubbleEls = new Map();
+const bubbleVec = new THREE.Vector3();
+function updateBubbles(world) {
+  const layer = document.getElementById('bubbles');
+  if (!layer || !R.camera) return;
+  const peds = (world && world.peds) || [];
+  const seen = new Set();
+  R.camera.updateMatrixWorld();
+  for (const p of peds) {
+    if (!p.bubble) continue;
+    seen.add(p);
+    let el = bubbleEls.get(p);
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'npc-bubble';
+      layer.appendChild(el);
+      bubbleEls.set(p, el);
+    }
+    if (el.textContent !== p.bubble.text) el.textContent = p.bubble.text;
+    bubbleVec.set(p.x / PX, 2.05, p.y / PX).project(R.camera);
+    if (bubbleVec.z > 1) { el.style.opacity = 0; continue; }
+    const w = R.renderer.domElement.clientWidth || window.innerWidth;
+    const h = R.renderer.domElement.clientHeight || window.innerHeight;
+    const sx = (bubbleVec.x * 0.5 + 0.5) * w;
+    const sy = (-bubbleVec.y * 0.5 + 0.5) * h;
+    el.style.transform = 'translate(-50%,-100%) translate(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px)';
+    el.style.opacity = Math.min(1, p.bubble.t / 0.35).toFixed(2);
+  }
+  for (const [p, el] of bubbleEls) {
+    if (!seen.has(p)) { el.remove(); bubbleEls.delete(p); }
   }
 }
 
