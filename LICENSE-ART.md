@@ -71,3 +71,15 @@ Everything else in the sound design is still generated in the browser at run
 time: the engine tones for nearby cars, tyre whoosh, footsteps on asphalt and
 pavement, the event chimes other than the coin, and the music pad. Those are
 marked in the code and are the next candidates for real recordings.
+
+## Ideas taken from open-source projects
+
+These are design ideas learned by reading another project's code. No source
+file was copied into this game; the code here was written for it.
+
+- **IsoCity** (github.com/amilich/isometric-city, MIT, ~2.4k stars): the
+  pedestrian "socializing" state, where two people who stop near each other
+  turn and talk for a few seconds and then go their way. Rebuilt here as
+  `tryChat` / `streetChatTick` in `game.js`, with our own bubble lines.
+  Also noted: their traffic system has no pedestrian phase at all (green,
+  yellow, green, yellow), so our all-red walking window stays as it is.
