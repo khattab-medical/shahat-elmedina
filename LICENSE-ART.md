@@ -47,3 +47,27 @@ Why: it keeps the download at zero extra kilobytes on a phone, and there is no
 sample licence to track. If real recordings are added later (CC0 packs such as
 Kenney's audio sets, or CC0 files from Freesound), record the pack name, author,
 licence and source URL here before shipping them.
+
+## Recorded sound (audio/*.ogg)
+
+Five short mono Opus files, cut down from Wikimedia Commons recordings and
+re-encoded for the web (24 kHz mono, 32-40 kbps). Each is credited here with its
+licence and source; the trimmed files stay under the same licence as the
+original, which for the CC BY-SA files means the audio file itself is shared
+alike.
+
+| file | source | author | licence |
+| --- | --- | --- | --- |
+| audio/horn.ogg | File:Car Horn.wav, Wikimedia Commons | 15HPanska_Ruttner_Jan | CC0 1.0 |
+| audio/pass-horn.ogg | File:Speeding-car-horn doppler effect sample.ogg, Wikimedia Commons | Magickallwiz | CC BY-SA 3.0 |
+| audio/amb-city.ogg | File:Ambient sound city street Berlin 2026-05-17.oga, Wikimedia Commons | SchlurcherBot | CC BY-SA 4.0 |
+| audio/coin.ogg | File:Coins dropped in metallic moneybox 0.ogg, Wikimedia Commons | ezwa | Public domain |
+| audio/step-ground.ogg | File:Footstep on Gravel (Gravity Sound).mp3, Wikimedia Commons | Gravity Sound | CC BY 4.0 |
+
+Full source URLs are on each file's Commons page
+(https://commons.wikimedia.org/wiki/<file name above>).
+
+Everything else in the sound design is still generated in the browser at run
+time: the engine tones for nearby cars, tyre whoosh, footsteps on asphalt and
+pavement, the event chimes other than the coin, and the music pad. Those are
+marked in the code and are the next candidates for real recordings.
