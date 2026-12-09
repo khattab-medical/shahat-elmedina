@@ -1135,15 +1135,12 @@
     return Math.floor((t - start) / 86400000);
   }
 
-  const DAILY_POOL = [
-    { k: 'coins', n: 25, text: 'اجمع 25 عملة' },
-    { k: 'begs', n: 5, text: 'اطلب من 5 ناس' },
-    { k: 'zones', n: 2, text: 'روح منطقتين مختلفتين' },
-    { k: 'coins', n: 50, text: 'اجمع 50 عملة' },
-    { k: 'begs', n: 8, text: 'اطلب من 8 ناس' },
-    { k: 'mission', n: 1, text: 'خلص مهمة من أبو خليل' },
-    { k: 'zones', n: 3, text: 'لف على 3 مناطق' },
-    { k: 'coins', n: 80, text: 'اجمع 80 عملة' }
+  // Three goals a day, one from each shelf, so a day is always doable in a
+  // few minutes and never three heavy asks at once.
+  const DAILY_SHELVES = [
+    [{ k: 'coins', n: 20, text: 'اجمع 20 عملة' }, { k: 'begs', n: 4, text: 'اطلب من 4 ناس' }],
+    [{ k: 'coins', n: 35, text: 'اجمع 35 عملة' }, { k: 'begs', n: 6, text: 'اطلب من 6 ناس' }, { k: 'zones', n: 2, text: 'روح منطقتين مختلفتين' }],
+    [{ k: 'coins', n: 50, text: 'اجمع 50 عملة' }, { k: 'begs', n: 8, text: 'اطلب من 8 ناس' }, { k: 'zones', n: 3, text: 'لف على 3 مناطق' }, { k: 'mission', n: 1, text: 'خلص مهمة من أبو خليل' }]
   ];
   const DAILY_REWARD = 15;
   const DAILY_BONUS = 30;
@@ -1162,15 +1159,16 @@
     }
     const dn = dayNumber();
     const goals = [];
-    for (let i = 0; i < 3; i++) {
-      const p = DAILY_POOL[(dn * 3 + i * 5) % DAILY_POOL.length];
-      if (!goals.some((q) => q.text === p.text)) goals.push({ k: p.k, n: p.n, text: p.text, done: false });
-    }
-    let extra = 0;
-    while (goals.length < 3) {
-      extra += 1;
-      const n = 6 + extra;
-      goals.push({ k: 'begs', n: n, text: 'اطلب من ' + n + ' ناس', done: false });
+    const salt = [0, 3, 7];
+    for (let s = 0; s < DAILY_SHELVES.length; s++) {
+      const shelf = DAILY_SHELVES[s];
+      let p = null;
+      for (let i = 0; i < shelf.length; i++) {
+        const cand = shelf[(dn + salt[s] + i) % shelf.length];
+        if (!goals.some((q) => q.k === cand.k)) { p = cand; break; }
+      }
+      if (!p) p = shelf[(dn + salt[s]) % shelf.length];
+      goals.push({ k: p.k, n: p.n, text: p.text, done: false });
     }
     S.daily = { day: key, goals: goals, bonus: false };
     S.today = emptyToday();
@@ -1234,7 +1232,7 @@
   }
 
   const ACH = [
-    { id: 'first', name: 'أول عملة', desc: 'جمعت أول عملة في المدينة', of: () => (S.stats.earned || 0) > 0 },
+    { id: 'first', name: 'أول عملة', desc: 'لمّت أول عملة من الأرض', of: () => (S.stats.collected || 0) > 0 },
     { id: 'coins100', name: 'مية عملة', desc: 'وصل رصيدك 100 عملة', of: () => (S.best || 0) >= 100 },
     { id: 'coins500', name: 'خمسمية', desc: 'وصل رصيدك 500 عملة', of: () => (S.best || 0) >= 500 },
     { id: 'begs10', name: 'ابن البلد', desc: 'طلبت من 10 ناس', of: () => (S.stats.begs || 0) >= 10 },
@@ -1503,7 +1501,8 @@
     const panel = $('hosp-panel');
     if (!panel) return;
     const h = world.hospital;
-    const near = !!h && !player.dead && hyp(player.x - h.doorX, player.y - h.doorY) < 78;
+    const near = !!h && !player.dead && !document.querySelector('.modal.open')
+      && hyp(player.x - h.doorX, player.y - h.doorY) < 78;
     if (near !== panel.classList.contains('on')) panel.classList.toggle('on', near);
     if (!near) return;
     const btn = $('hosp-heal');
@@ -2532,7 +2531,7 @@
   function updateStationPanel() {
     const panel = $('travel-panel');
     if (!panel) return;
-    const near = nearStation();
+    const near = nearStation() && !document.querySelector('.modal.open');
     if (near !== panel.classList.contains('on')) panel.classList.toggle('on', near);
     if (near) {
       const here = $('travel-here');
