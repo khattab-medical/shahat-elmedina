@@ -10,6 +10,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
 
 window.__THREE = THREE;
+
 const PX = 22.5;               // world pixels per 3D unit
 const ROAD_W = 7.6;            // units (170 px road)
 const WALK_W = 2.4;            // sidewalk width in units
@@ -82,6 +83,7 @@ const R = {
   camPos: new THREE.Vector3(), camLook: new THREE.Vector3(),
   t: 0, night: 0
 };
+window.__r3d = R;
 
 function pick(arr, seed) { return arr[Math.abs(Math.floor(seed)) % arr.length]; }
 
