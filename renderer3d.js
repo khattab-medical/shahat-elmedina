@@ -489,15 +489,6 @@ function buildBridge(b) {
     pil.position.set(px, 5.1, pz);
     g.add(pil);
   }
-  // the underside: a dark ceiling above the camera, which is what says
-  // "I am standing under something" once you are inside the footprint
-  const soffit = new THREE.Mesh(
-    new THREE.PlaneGeometry((b.halfW * 2) / PX, (b.halfD * 2) / PX),
-    new THREE.MeshLambertMaterial({ color: 0x6d6a61, side: THREE.DoubleSide })
-  );
-  soffit.rotation.x = Math.PI / 2;
-  soffit.position.set(0, 9.1, 0);
-  g.add(soffit);
   g.position.set(b.x / PX, 0, b.y / PX);
   R.cityGroup.add(g);
   // the shade on the ground is what makes "under the bridge" read at this
