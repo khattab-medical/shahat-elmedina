@@ -313,8 +313,8 @@ body.watching .hud-missions { display: none; }
 
 /* small phones (480px and under): the whole top bar on one row, nothing clipped */
 @media (max-width:480px){
-  .hud-top{gap:4px;left:6px;right:6px}
-  .pill{padding:5px 7px;font-size:12.5px}
+  .hud-top{gap:3px;left:5px;right:5px}
+  .pill{padding:5px 6px;font-size:12.5px}
   .pill .ic{width:14px;height:14px}
   .pill.coins b{font-size:14px}
   .pill.clock b{font-size:12px}
