@@ -1846,8 +1846,7 @@
     for (let j = 0; j < world.peds.length; j++) {
       const q = world.peds[j];
       if (q === p || q.chatWith != null || q.chatCool > 0 || q.path || q.sit) continue;
-      if (!(q.wait > 0)) continue;
-      if (hyp(q.x - p.x, q.y - p.y) > 48) continue;
+      if (hyp(q.x - p.x, q.y - p.y) > 80) continue;
       const dur = rnd(4, 7.5);
       p.chatWith = j; q.chatWith = me;
       p.wait = dur; q.wait = dur;
@@ -1863,12 +1862,12 @@
     if (Math.random() > dt * 0.9) return;
     const waiting = [];
     for (const q of world.peds) {
-      if (q.wait > 0 && q.chatWith == null && q.chatCool <= 0 && !q.sit && !q.path) waiting.push(q);
+      if (q.chatWith == null && q.chatCool <= 0 && !q.sit && !q.path) waiting.push(q);
     }
     for (let i = 0; i < waiting.length; i++) {
       for (let j = i + 1; j < waiting.length; j++) {
         const a = waiting[i], b = waiting[j];
-        if (hyp(a.x - b.x, a.y - b.y) > 70) continue;
+        if (hyp(a.x - b.x, a.y - b.y) > 90) continue;
         const dur = rnd(4, 7.5);
         a.chatWith = world.peds.indexOf(b); b.chatWith = world.peds.indexOf(a);
         a.wait = dur; b.wait = dur;
@@ -1916,7 +1915,7 @@
         continue;
       }
       if (Math.random() < dt * 0.06) {
-        if (Math.random() < 0.3) tryChat(p);
+        if (Math.random() < 0.6) tryChat(p);
         if (p.wait > 0) continue;
         p.wait = rnd(0.6, 2.2); continue;
       }
