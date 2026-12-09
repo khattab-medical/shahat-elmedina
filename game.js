@@ -293,6 +293,24 @@
   }
   const LINES = walkLines();
 
+  function makeQuestGiver() {
+    const line = LINES.filter((l) => l.axis === 'v' && l.at > ROADS_X[0])[0] || LINES[0];
+    const p = makePed();
+    p.line = line;
+    p.along = 830;
+    p.dir = 1;
+    p.speed = 0;
+    p.wait = 0;
+    p.x = line.axis === 'v' ? line.at : p.along;
+    p.y = line.axis === 'v' ? p.along : line.at;
+    p.quest = true;
+    p.name = 'أبو خليل';
+    p.cloth = '#8a5a2b';
+    p.hat = true;
+    p.mood = 1;
+    return p;
+  }
+
   function makePed() {
     const line = pick(LINES);
     const along = rnd(line.from, line.to);
@@ -345,6 +363,8 @@
   function resetEntities() {
     world.peds.length = 0;
     for (let i = 0; i < 30; i++) world.peds.push(makePed());
+    world.questGiver = makeQuestGiver();
+    world.peds.push(world.questGiver);
     world.cars.length = 0;
     for (let i = 0; i < 16; i++) world.cars.push(makeCar());
     rebuildColliders();
@@ -739,6 +759,39 @@
     return best;
   }
 
+  function nearShop() {
+    for (const s of world.stalls) {
+      const cx = s.x + s.w / 2, cy = s.y + s.h / 2;
+      if (hyp(cx - player.x, cy - player.y) < 130) return true;
+    }
+    return false;
+  }
+
+  function openQuest() {
+    const q = world.questGiver;
+    const m = MISSIONS.filter((x) => !S.missions[x.id])[0];
+    const line = $('quest-line');
+    const task = $('quest-task');
+    if (line) line.textContent = m
+      ? 'أهلاً يا ' + (S.name || 'ابن البلد') + '. عايز تكسب شوية؟ أنا عندي شغل ليك.'
+      : 'شغلك كله خلص يا بطل. الدنيا ماشية والمدينة بتكبر بيك.';
+    if (task) task.textContent = m
+      ? (m.title + ' — مكافأة ' + m.reward + ' عملة')
+      : 'مفيش مهام جديدة دلوقتي، ارجعلي بعدين.';
+    const modal = $('modal-quest');
+    if (modal) {
+      for (const other of document.querySelectorAll('.modal.open')) other.classList.remove('open');
+      modal.classList.add('open');
+    }
+    Sfx.good ? Sfx.good() : Sfx.coin();
+  }
+
+  function nearestQuestGiver(range) {
+    const q = world.questGiver;
+    if (!q) return null;
+    return hyp(q.x - player.x, q.y - player.y) < (range || 95) ? q : null;
+  }
+
   function doBeg() {
     if (paused || !running) return;
     if (player.begCool > 0) return;
@@ -747,6 +800,7 @@
       Sfx.no();
       return;
     }
+    if (nearestQuestGiver(95)) { openQuest(); return; }
     const car = nearestStoppedCar(150);
     const ped = nearestPed(88);
     const cls = CLASS_INFO[S.cls] || CLASS_INFO.street;
@@ -1568,6 +1622,18 @@
           skin: p.skin, cloth: p.cloth, face: p.dir, walkT: p.walkT, moving: p.wait <= 0,
           hat: p.hat, bag: p.bag, scale: 0.92
         });
+        if (p.quest) {
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#ffd75e';
+          ctx.font = 'bold 22px sans-serif';
+          ctx.fillText('!', p.x, p.y - 58 - Math.sin(world.lightT * 3) * 4);
+          ctx.font = 'bold 11px Tahoma, sans-serif';
+          ctx.fillStyle = 'rgba(12,20,32,.8)';
+          const w = 58;
+          rr(ctx, p.x - w / 2, p.y - 50, w, 16, 5); ctx.fill();
+          ctx.fillStyle = '#ffe9a8';
+          ctx.fillText(p.name, p.x, p.y - 38);
+        }
       } else if (a.kind === 'car') {
         drawCar(ctx, a.ref, night);
       } else if (a.kind === 'remote') {
@@ -1837,7 +1903,10 @@
 
   /* ------------------------------ buttons ----------------------------- */
   $('btn-beg').onclick = () => { doBeg(); };
-  $('btn-shop').onclick = () => toggleModal('modal-shop');
+  $('btn-shop').onclick = () => {
+    if (!nearShop()) { toast('المتجر في السوق — روح هناك', 'bad'); Sfx.no(); return; }
+    toggleModal('modal-shop');
+  };
   $('btn-missions').onclick = () => toggleModal('modal-missions');
   const diagClose = $('diag-close');
   if (diagClose) diagClose.onclick = () => { const d = $('diag'); if (d) { d.classList.remove('on'); d.style.display = 'none'; } };
@@ -2103,6 +2172,9 @@
     watchId: () => watchId,
     penetration: () => playerPenetration(),
     hearts: () => ({ hearts: S.hearts, max: S.maxHearts, dead: !!player.dead }),
+    quest: () => (world.questGiver ? { x: Math.round(world.questGiver.x), y: Math.round(world.questGiver.y) } : null),
+    nearShop: () => nearShop(),
+    beg: () => doBeg(),
     speed: () => Math.round(playerSpeed()),
     roads: () => ({ x: ROADS_X, y: ROADS_Y, half: ROAD_HALF }),
     hurt: () => { if (!player.dead) knockPlayer({ axis: 'h', dir: 1 }, { x: player.x - 40, y: player.y - 30, w: 80, h: 60 }); },
