@@ -241,6 +241,21 @@
     }
     world.lights = INTERSECTIONS.map((i) => ({ x: i.x, y: i.y }));
 
+    // street furniture: dumpsters and cones on the kerb line
+    world.decor = [];
+    for (const x of ROADS_X) {
+      for (let y = 320; y < WORLD.h; y += 640) {
+        world.decor.push({ x: x + ROAD_HALF + 18, y: y + rnd(-40, 40), kind: 'dumpster', seed: Math.random() });
+        world.decor.push({ x: x - ROAD_HALF - 18, y: y + 300, kind: 'cone', seed: Math.random() });
+      }
+    }
+    for (const y of ROADS_Y) {
+      for (let x = 320; x < WORLD.w; x += 640) {
+        world.decor.push({ x: x + rnd(-40, 40), y: y - ROAD_HALF - 18, kind: 'dumpster', seed: Math.random() });
+        world.decor.push({ x: x + 300, y: y + ROAD_HALF + 18, kind: 'cone', seed: Math.random() });
+      }
+    }
+
     // the hospital: one marked building near the start, with a door on the street side
     world.hospital = null;
     let pickB = null, bestD = 1e9;
@@ -395,6 +410,7 @@
     for (const t of world.trees) CIRCLES.push({ x: t.x, y: t.y, r: 16 });
     for (const p of world.props) CIRCLES.push({ x: p.x, y: p.y, r: p.kind === 'tree' ? 14 : 11 });
     if (world.fountain) CIRCLES.push({ x: world.fountain.x, y: world.fountain.y, r: world.fountain.r });
+    for (const d of (world.decor || [])) CIRCLES.push({ x: d.x, y: d.y, r: d.kind === 'dumpster' ? 20 : 8 });
   }
 
   // Push a circle out of a rect. Handles the case where the centre is already
@@ -1403,6 +1419,22 @@
     g.beginPath(); g.arc(t.x - t.r * 0.25, t.y - t.r * 0.7, t.r * 0.72, 0, TAU); g.fill();
   }
 
+  function drawDecor(g, d) {
+    if (d.kind === 'dumpster') {
+      g.fillStyle = 'rgba(0,0,0,.18)';
+      g.beginPath(); g.ellipse(d.x + 3, d.y + 6, 20, 8, 0, 0, TAU); g.fill();
+      g.fillStyle = '#3f6b4f';
+      rr(g, d.x - 20, d.y - 16, 40, 24, 4); g.fill();
+      g.fillStyle = '#2f523c';
+      rr(g, d.x - 22, d.y - 22, 44, 8, 3); g.fill();
+    } else {
+      g.fillStyle = '#e8703a';
+      g.beginPath(); g.moveTo(d.x, d.y - 16); g.lineTo(d.x + 8, d.y + 2); g.lineTo(d.x - 8, d.y + 2); g.closePath(); g.fill();
+      g.fillStyle = '#f6f1e6';
+      rr(g, d.x - 9, d.y, 18, 4, 1); g.fill();
+    }
+  }
+
   function drawProp(g, p) {
     if (p.kind === 'tree') {
       drawTree(g, { x: p.x, y: p.y, r: 15 + p.seed * 6 });
@@ -1605,6 +1637,7 @@
     for (const t of world.trees) if (inView(t.x, t.y, 90)) drawTree(ctx, t);
     for (const b of world.benches) if (inView(b.x, b.y, 80)) drawBench(ctx, b);
     for (const p of world.props) if (inView(p.x, p.y, 60)) drawProp(ctx, p);
+    for (const d of (world.decor || [])) if (inView(d.x, d.y, 60)) drawDecor(ctx, d);
 
     // depth-sorted actors
     const actors = [];

@@ -41,7 +41,8 @@ const FILES = {
     'mini-characters__character-female-c', 'mini-characters__character-worker'
   ],
   props: ['city-kit-roads__dumpster', 'city-kit-roads__construction-cone', 'city-kit-roads__light-square',
-    'city-kit-roads__electricity-pole', 'city-kit-commercial__detail-parasol-a']
+    'city-kit-roads__electricity-pole', 'city-kit-commercial__detail-parasol-a',
+    'city-kit-commercial__detail-awning-wide']
 };
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -294,6 +295,44 @@ function buildCity(world) {
     const isTower = towerBudget > 0 && area > 190 && Math.random() < 0.5;
     if (isTower) towerBudget--;
     placeBuilding(world, b, isTower, isTower ? R.models.towers : R.models.buildings);
+  }
+
+  // shopfronts: an awning and a lit sign with the shop's name
+  const SHOP_NAMES = ['بقالة', 'كافيه', 'فرن', 'صيدلية', 'مخبز', 'حلاق', 'عصير', 'سوق'];
+  function signTexture(text) {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 64;
+    const x = c.getContext('2d');
+    x.fillStyle = '#12202f'; x.fillRect(0, 0, 256, 64);
+    x.strokeStyle = '#ffd75e'; x.lineWidth = 4; x.strokeRect(2, 2, 252, 60);
+    x.fillStyle = '#ffd75e';
+    x.font = 'bold 34px Tahoma, sans-serif';
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText(text, 128, 34);
+    const tex = new THREE.CanvasTexture(c);
+    tex.anisotropy = 4;
+    return tex;
+  }
+  const awningModel = R.models.props[5];
+  let signSeed = 0;
+  for (const b of world.buildings) {
+    if (!b.awning) continue;
+    const cx = (b.x + b.w / 2) / PX;
+    const frontZ = (b.y + b.h) / PX;
+    if (awningModel) {
+      const aw = placeModel(awningModel, cx, frontZ + 0.35, Math.min(2.2, (b.w / PX) * 0.35), 0);
+      if (aw) aw.position.y = 1.9;
+    }
+    const tex = signTexture(SHOP_NAMES[(signSeed++) % SHOP_NAMES.length]);
+    const w = Math.min(2.4, (b.w / PX) * 0.42);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 0.25), new THREE.MeshBasicMaterial({ map: tex }));
+    sign.position.set(cx, 2.7, frontZ + 0.06);
+    R.cityGroup.add(sign);
+  }
+
+  for (const d of (world.decor || [])) {
+    if (d.kind === 'dumpster') placeModel(R.models.props[0], d.x / PX, d.y / PX, 1.6, Math.random() * 6.28);
+    else placeModel(R.models.props[1], d.x / PX, d.y / PX, 1.2, Math.random() * 6.28);
   }
 
   for (const t of world.trees) {
