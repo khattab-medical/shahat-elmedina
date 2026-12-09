@@ -313,12 +313,15 @@ body.watching .hud-missions { display: none; }
 
 /* small phones (480px and under): the whole top bar on one row, nothing clipped */
 @media (max-width:480px){
-  .hud-top{gap:5px;left:6px;right:6px}
-  .pill{padding:5px 8px;font-size:13px}
-  .pill.coins b{font-size:15px}
-  .pill.net{padding:5px 8px}
-  .pill.net b{font-size:11px}
-  .lvl{min-width:58px}
+  .hud-top{gap:4px;left:6px;right:6px}
+  .pill{padding:5px 7px;font-size:12.5px}
+  .pill .ic{width:14px;height:14px}
+  .pill.coins b{font-size:14px}
+  .pill.clock b{font-size:12px}
+  .pill.net{padding:5px 6px}
+  .pill.net b{font-size:10px}
+  .lvl{min-width:92px}
+  .lvl-row{font-size:9.5px;gap:5px}
 }
 
 /* ---------- voice (push to talk) ---------- */
@@ -349,4 +352,13 @@ body.watching .hud-missions { display: none; }
 @media (max-width:380px){
   .ptt-bar{bottom:calc(180px + var(--safe-b));right:12px}
   .ptt{width:54px;height:54px}
+}
+
+/* small phones: the station and hospital cards sat on top of the buttons on the
+   right, so they move up above the action cluster */
+@media (max-width:480px){
+  .hosp-panel,
+  .hosp-panel.travel,
+  .hosp-panel.brk,
+  .hosp-panel.grp{bottom:calc(226px + var(--safe-b));max-width:74vw}
 }
