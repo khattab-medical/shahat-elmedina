@@ -556,8 +556,9 @@ function syncActors(dt, G) {
     const ped = rec.ped;
     const x = ped.x / PX, z = ped.y / PX;
     rec.ch.obj.position.set(x, 0, z);
-    let yaw = 0;
-    if (ped.line.axis === 'v') yaw = ped.dir > 0 ? 0 : Math.PI;
+    let yaw;
+    if (ped.mvx || ped.mvy) yaw = Math.atan2(ped.mvx, ped.mvy);
+    else if (ped.line.axis === 'v') yaw = ped.dir > 0 ? 0 : Math.PI;
     else yaw = ped.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
     rec.ch.obj.rotation.y = yaw;
     const moving = ped.wait <= 0;

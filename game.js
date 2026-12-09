@@ -328,7 +328,11 @@
 
   function makePed() {
     const line = pick(LINES);
-    const along = rnd(line.from, line.to);
+    let along = rnd(line.from, line.to);
+    // never start a walk inside a road
+    for (const r of (line.axis === 'v' ? ROADS_Y : ROADS_X)) {
+      if (Math.abs(along - r) < ROAD_HALF + 30) along = r + (along >= r ? 1 : -1) * (ROAD_HALF + 34);
+    }
     const dir = Math.random() < 0.5 ? 1 : -1;
     const p = {
       line, along, dir,
@@ -339,7 +343,9 @@
       skin: pick(SKIN), cloth: pick(CLOTH),
       hat: Math.random() < 0.3, bag: Math.random() < 0.25,
       phase: rnd(0, TAU), walkT: 0, kind: 'ped',
-      generous: rnd(0.7, 1.5)
+      generous: rnd(0.7, 1.5),
+      path: null, onRoad: false, crossRoad: 0, crossCool: rnd(0, 4),
+      mvx: 0, mvy: dir
     };
     return p;
   }
@@ -1022,11 +1028,75 @@
     S.energy = Math.min(S.maxEnergy, S.energy + regen * dt);
   }
 
+  // A pedestrian walking to the zebra, across the road, then back onto the pavement.
+  // Three legs: along the kerb to the crossing, across it, and out the far side.
+  // Is it safe to step off the kerb? No car close along the road we mean to cross.
+  function roadClearFor(p, r, isV) {
+    const pedAlong = isV ? p.x : p.y;
+    for (const c of world.cars) {
+      const alongRoad = isV ? c.x : c.y;
+      const across = isV ? c.y : c.x;
+      if (Math.abs(alongRoad - pedAlong) < 190 && Math.abs(across - r) < ROAD_HALF + 70) return false;
+    }
+    return true;
+  }
+
+  function planCrossing(p) {
+    const isV = p.line.axis === 'v';
+    const roads = isV ? ROADS_Y : ROADS_X;
+    const cross = isV ? ROADS_X : ROADS_Y;
+    const edge = ROAD_HALF + 18;
+    let best = null;
+    for (const r of roads) {
+      const from = r - p.dir * edge, to = r + p.dir * edge;
+      const d = (from - p.along) * p.dir;
+      if (d > -8 && d < 24 && (!best || d < best.d)) best = { r, from, to, d };
+    }
+    if (!best) return false;
+    // wait at the kerb for a gap in the traffic
+    if (!roadClearFor(p, best.r, isV)) { p.wait = 0.4; p.along = best.from; return true; }
+    let c = cross[0];
+    for (const x of cross) if (Math.abs(x - p.line.at) < Math.abs(c - p.line.at)) c = x;
+    const zebra = c + (p.line.at > c ? 45 : -45);
+    const side = p.line.at;
+    p.path = isV
+      ? [{ x: zebra, y: best.from }, { x: zebra, y: best.to }, { x: side, y: best.to }]
+      : [{ x: best.from, y: zebra }, { x: best.to, y: zebra }, { x: best.to, y: side }];
+    p.crossRoad = best.r;
+    p.along = best.from;
+    if (isV) { p.x = side; p.y = best.from; } else { p.x = best.from; p.y = side; }
+    return true;
+  }
+
   function updatePeds(dt) {
     for (const p of world.peds) {
       if (p.cool > 0) p.cool -= dt;
+      if (p.crossCool > 0) p.crossCool -= dt;
+      if (p.path) {
+        const t = p.path[0];
+        const dx = t.x - p.x, dy = t.y - p.y, d = Math.hypot(dx, dy);
+        const step = p.speed * dt;
+        if (d <= step || d < 0.5) {
+          p.x = t.x; p.y = t.y; p.path.shift();
+          if (!p.path.length) {
+            p.path = null; p.onRoad = false;
+            if (p.line.axis === 'v') { p.along = p.y; p.x = p.line.at; }
+            else { p.along = p.x; p.y = p.line.at; }
+            p.crossCool = rnd(4, 11);
+          }
+        } else {
+          p.x += (dx / d) * step; p.y += (dy / d) * step;
+          p.mvx = dx / d; p.mvy = dy / d;
+        }
+        if (p.path) p.onRoad = Math.abs((p.line.axis === 'v' ? p.y : p.x) - p.crossRoad) < ROAD_HALF + 6;
+        p.walkT = (p.walkT || 0) + dt * 7;
+        continue;
+      }
       if (p.wait > 0) { p.wait -= dt; continue; }
       if (Math.random() < dt * 0.06) { p.wait = rnd(0.6, 2.2); continue; }
+      if (p.speed > 0 && p.crossCool <= 0 && planCrossing(p)) continue;
+      p.mvx = p.line.axis === 'v' ? 0 : p.dir;
+      p.mvy = p.line.axis === 'v' ? p.dir : 0;
       p.along += p.dir * p.speed * dt;
       if (p.along < p.line.from) { p.along = p.line.from; p.dir = 1; }
       if (p.along > p.line.to) { p.along = p.line.to; p.dir = -1; }
@@ -1065,11 +1135,25 @@
     c.turn = t;
   }
 
+  // How far ahead a pedestrian is walking on the road in this car's lane (-1 if none).
+  function pedAheadDist(c) {
+    let best = -1;
+    for (const p of world.peds) {
+      if (!p.onRoad) continue;
+      const ahead = ((c.axis === 'v' ? p.y - c.y : p.x - c.x)) * c.dir;
+      const side = Math.abs(c.axis === 'v' ? p.x - c.lane : p.y - c.lane);
+      if (ahead > -25 && ahead < 170 && side < 68 && (best < 0 || ahead < best)) best = ahead;
+    }
+    return best;
+  }
+
   function updateCars(dt) {
     const L = lightState();
     for (const c of world.cars) {
       if (c.cool > 0) c.cool -= dt;
       let want = c.speed;
+      const ped = pedAheadDist(c);
+      if (ped >= 0) want = Math.min(want, Math.max(0, (ped - 62) * 2.2));
       const green = c.axis === 'v' ? L.ns === 'green' : L.ew === 'green';
       const stops = c.axis === 'v' ? ROADS_Y : ROADS_X;
       const pos = c.axis === 'v' ? c.y : c.x;
@@ -1087,6 +1171,9 @@
       if (c.bumpCool > 0) c.bumpCool -= dt;
 
       if (c.turn) {
+        let blocked = false;
+        for (const q of world.peds) if (q.onRoad && hyp(q.x - c.x, q.y - c.y) < 100) { blocked = true; break; }
+        if (blocked) { c.v = 0; continue; }
         c.turn.t += dt / c.turn.dur;
         const t = Math.min(1, c.turn.t);
         const a = c.turn.a0 + (c.turn.a1 - c.turn.a0) * t;
@@ -2221,6 +2308,16 @@
       player.y = c.y + (c.axis === 'v' ? c.dir * 260 : 0);
     },
     colliders: () => ({ rects: SOLIDS.length, circles: CIRCLES.length, cars: world.cars.length }),
+    pedInfo: () => {
+      const on = world.peds.filter((p) => p.onRoad).length;
+      const crossing = world.peds.filter((p) => p.path).length;
+      const inRoad = world.peds.filter((p) => {
+        const roads = p.line.axis === 'v' ? ROADS_Y : ROADS_X;
+        const v = p.line.axis === 'v' ? p.y : p.x;
+        return roads.some((r) => Math.abs(v - r) < ROAD_HALF);
+      }).length;
+      return { total: world.peds.length, onRoad: on, crossing, inRoad };
+    },
     carOverlaps: () => {
       let n = 0;
       for (let i = 0; i < world.cars.length; i++) {
