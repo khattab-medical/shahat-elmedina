@@ -1234,7 +1234,7 @@
     ctx.font = 'bold ' + fs + 'px Tahoma, sans-serif';
     const tw = ctx.measureText(text).width;
     const w = Math.min(190, tw + pad * 2), h = fs + 12;
-    const bx = x - w / 2, by = y - 80 - h;
+    const bx = x - w / 2, by = y - 66 - h;
     ctx.globalAlpha = Math.min(1, t / 0.35);
     ctx.fillStyle = 'rgba(255,255,255,.96)';
     rr(ctx, bx, by, w, h, 8); ctx.fill();
