@@ -91,7 +91,9 @@
   /* ------------------------------ signalling ----------------------------- */
   function onSignal(topicName, buf) {
     if (!V.on) return;
-    const pid = topicName.slice((NS + V.room + '/v/').length);
+    const base = NS + V.room + '/v/';
+    if (topicName.indexOf(base) !== 0) return;
+    const pid = topicName.slice(base.length);
     if (!pid || pid === V.myId) return;
     let d;
     try { d = JSON.parse(buf.toString()); } catch (e) { return; }
@@ -416,7 +418,7 @@
       join.onclick = () => V.join();
       body.appendChild(join);
     } else {
-      note('الصوت شغال. الزرار اللي تحت على الشمال: اضغطه واتكلم، وسيبه لما تخلص.');
+      note('الصوت شغال. زرار المايك اللي فوق زرار «اطلب»: اضغطه واتكلم، وسيبه لما تخلص.');
       const lv = document.createElement('button');
       lv.type = 'button';
       lv.className = 'btn danger';
