@@ -125,9 +125,49 @@
         this.ready = true;
         this.startAmbience();
         this.startMusic();
+        this.loadSamples();
       } catch (e) { this.ctx = null; this.ready = false; }
     },
 
+    samples: {}, sampleList: ['amb-city', 'horn', 'pass-horn', 'coin', 'step-ground'],
+    loading: false, bed: null, synthBed: null,
+    loadSamples() {
+      if (this.loading || !this.ctx) return;
+      this.loading = true;
+      for (const n of this.sampleList) {
+        fetch('audio/' + n + '.ogg')
+          .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('http ' + r.status))))
+          .then((b) => new Promise((res, rej) => this.ctx.decodeAudioData(b, res, rej)))
+          .then((buf) => {
+            this.samples[n] = buf;
+            if (n === 'amb-city') this.startSampleBed(buf);
+          })
+          .catch(() => {});
+      }
+    },
+    play(name, vol, rate) {
+      if (!this.ready || !this.on || !this.samples[name]) return false;
+      const ctx = this.ctx;
+      const s = ctx.createBufferSource();
+      s.buffer = this.samples[name];
+      s.playbackRate.value = rate || 1;
+      const g = ctx.createGain();
+      g.gain.value = vol == null ? 0.2 : vol;
+      s.connect(g); g.connect(this.sfxBus);
+      s.start();
+      return true;
+    },
+    // the recorded street bed replaces the synthetic one, which is kept quiet underneath
+    startSampleBed(buf) {
+      const ctx = this.ctx;
+      if (this.bed) return;
+      const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true;
+      const g = ctx.createGain(); g.gain.value = 0;
+      s.connect(g); g.connect(this.ambBus); s.start();
+      g.gain.setTargetAtTime(0.85, ctx.currentTime, 1.2);
+      this.bed = g;
+      if (this.synthBed) this.synthBed.gain.setTargetAtTime(0.1, ctx.currentTime, 2.5);
+    },
     applyOn() {
       if (!this.ready) return;
       this.master.gain.setTargetAtTime(this.on ? 0.55 : 0, this.ctx.currentTime, 0.04);
@@ -168,6 +208,7 @@
       const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 380; lp.Q.value = 0.7;
       const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 55;
       const ag = ctx.createGain(); ag.gain.value = 0.42;
+      this.synthBed = ag;
       a.connect(lp); lp.connect(hp); hp.connect(ag); ag.connect(this.ambBus); a.start();
       const lfo = ctx.createOscillator(); lfo.frequency.value = 0.06;
       const lg = ctx.createGain(); lg.gain.value = 110;
@@ -236,6 +277,7 @@
     step(surface, loud) {
       const f = surface === 'road' ? 760 : surface === 'pave' ? 1450 : 620;
       const v = (loud || 1);
+      if (surface === 'ground' && this.play('step-ground', 0.2 * v, 0.9 + Math.random() * 0.2)) return;
       this.nz(0.05 * v, 0.075, 'bandpass', f, 1.1);
       this.nz(0.028 * v, 0.05, 'lowpass', 320, 0.7);
     },
@@ -290,6 +332,7 @@
           }
           if (best) {
             const v = Math.min(0.09, 0.5 / (1 + best.d / 90));
+            if (Math.random() < 0.45) this.passingHorn(Math.min(0.3, 0.75 / (1 + best.d / 120)));
             this.nz(v, 0.5, 'bandpass', 1500, 0.7);
             this.nz(v * 0.6, 0.5, 'lowpass', 400, 0.6, 0.03);
           }
@@ -314,7 +357,7 @@
       }
     },
 
-    coin() { this.tone(1046, 0.09, 'triangle', 0.055); this.tone(1568, 0.14, 'triangle', 0.045, 0, 0.05); this.nz(0.015, 0.05, 'highpass', 3200, 0.8); },
+    coin() { if (this.play('coin', 0.3, 0.97 + Math.random() * 0.07)) return; this.tone(1046, 0.09, 'triangle', 0.055); this.tone(1568, 0.14, 'triangle', 0.045, 0, 0.05); this.nz(0.015, 0.05, 'highpass', 3200, 0.8); },
     gift() { [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, 0.24, 'sine', 0.045, 0, i * 0.075)); },
     buy() { this.nz(0.04, 0.05, 'bandpass', 2400, 2); this.tone(660, 0.09, 'triangle', 0.045, 880, 0.04); this.coin(); },
     no() { this.tone(180, 0.17, 'sine', 0.055, 120); },
@@ -324,7 +367,12 @@
     mission() { [659, 880, 1046].forEach((f, i) => this.tone(f, 0.18, 'sine', 0.05, 0, i * 0.1)); },
     hospital() { this.tone(523, 0.55, 'sine', 0.045); this.tone(392, 0.65, 'sine', 0.035, 0, 0.25); this.tone(261, 0.9, 'sine', 0.035, 0, 0.5); },
     heal() { this.tone(660, 0.2, 'sine', 0.045, 990); },
-    horn(vol) { const v = vol || 0.05; this.tone(392, 0.26, 'sawtooth', v); this.tone(466, 0.24, 'sawtooth', v * 0.8, 0, 0.012); },
+    horn(vol) {
+      const v = vol || 0.05;
+      if (this.play('horn', Math.min(0.4, v * 3.2), 0.94 + Math.random() * 0.14)) return;
+      this.tone(392, 0.26, 'sawtooth', v); this.tone(466, 0.24, 'sawtooth', v * 0.8, 0, 0.012);
+    },
+    passingHorn(vol) { if (this.play('pass-horn', Math.min(0.35, vol), 0.9 + Math.random() * 0.2)) return false; return true; },
     hit() { this.nz(0.15, 0.18, 'lowpass', 260, 0.8); this.tone(92, 0.3, 'sine', 0.11, 46); },
     fall() { this.nz(0.07, 0.3, 'bandpass', 520, 0.7); this.tone(150, 0.24, 'sine', 0.06, 58, 0.12); },
     getup() { this.nz(0.04, 0.16, 'bandpass', 900, 1); this.tone(220, 0.16, 'sine', 0.045, 300, 0.05); }
@@ -2512,6 +2560,7 @@
       amb: Sfx.ambBus ? +Sfx.ambBus.gain.value.toFixed(3) : null,
       mus: Sfx.musBus ? +Sfx.musBus.gain.value.toFixed(3) : null,
       engines: Sfx.eng.filter((e) => e.g.gain.value > 0.002).length,
+      samples: Object.keys(Sfx.samples).length, bed: !!Sfx.bed,
       ducked: Sfx.ducked
     }),
     get state() { return S; },
