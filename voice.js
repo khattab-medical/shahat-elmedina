@@ -298,7 +298,9 @@
     const btn = el('ptt-btn');
     if (btn) btn.classList.toggle('live', V.talking);
     const lab = el('ptt-label');
-    if (lab) lab.textContent = V.talking ? 'بتتكلم… سيب لما تخلص' : 'اضغط واتكلم';
+    if (lab) lab.textContent = V.talking ? 'بتتكلم دلوقتي' : 'اضغط واتكلم';
+    const btn2 = el('ptt-btn');
+    if (btn2) btn2.setAttribute('aria-label', V.talking ? 'بتتكلم دلوقتي' : 'اضغط واتكلم');
     document.body.classList.toggle('voice-on', V.on);
   }
 
@@ -418,7 +420,7 @@
       join.onclick = () => V.join();
       body.appendChild(join);
     } else {
-      note('الصوت شغال. زرار المايك اللي فوق زرار «اطلب»: اضغطه واتكلم، وسيبه لما تخلص.');
+      note('الصوت شغال. الزرار الدايري اللي فيه مايك فوق زرار «اطلب»: دوس عليه واتكلم، وسيبه لما تخلص. بيفضل مقفول في أي وقت تاني.');
       const lv = document.createElement('button');
       lv.type = 'button';
       lv.className = 'btn danger';
