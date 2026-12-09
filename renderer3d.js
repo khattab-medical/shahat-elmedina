@@ -858,7 +858,7 @@ function applyTime(hour) {
   if (R.lampHeads) for (const b of R.lampHeads) b.visible = night > 0.25;
   if (R.hospitalGlow) {
     R.hospitalGlow.visible = night > 0.1;
-    R.hospitalGlow.material.opacity = night * (0.22 + 0.1 * Math.sin(R.t * 2));
+    R.hospitalGlow.material.opacity = night * (0.24 + 0.1 * Math.sin(performance.now() / 500));
   }
   if (R.nightGlow) {
     R.nightGlow.visible = night > 0.05;
