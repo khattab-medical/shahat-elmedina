@@ -446,9 +446,16 @@ function buildSignals(world) {
         lamp.position.set(0, 5.35 - i * 0.42, 0.3);
         g.add(lamp);
       }
+      // the walking lamp, at eye level, green only while the cars are held
+      const walkMat = new THREE.MeshBasicMaterial({ color: 0x2a2e33 });
+      const walk = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, 0.2), walkMat);
+      walk.position.set(0, 3.5, 0.16);
+      g.add(walk);
       g.position.set((j.x + dx) / PX, 0, (j.y + dy) / PX);
       R.cityGroup.add(g);
       R.signalLamps.push({ mat, axis, color: 0 });
+      R.walkLamps = R.walkLamps || [];
+      R.walkLamps.push({ mat: walkMat, on: null });
     }
   }
 }
@@ -881,6 +888,12 @@ function frame(dt) {
     for (const s of R.signalLamps) {
       const c = ph[s.axis] === 'green' ? 0x35d07f : ph[s.axis] === 'yellow' ? 0xf2c14e : 0xe0554b;
       if (s.color !== c) { s.color = c; s.mat.color.setHex(c); }
+    }
+    if (R.walkLamps) {
+      const on = !!ph.ped;
+      for (const w of R.walkLamps) {
+        if (w.on !== on) { w.on = on; w.mat.color.setHex(on ? 0x35d07f : 0x2a2e33); }
+      }
     }
   }
   const hour = (G.state.time || 0) * 24;

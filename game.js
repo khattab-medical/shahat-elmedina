@@ -1279,13 +1279,15 @@
     if (h >= 4.5 && h < 6.5) return 1 - (h - 4.5) / 2;
     return 0;
   }
-  const LIGHT_CYCLE = 18;
+  const LIGHT_CYCLE = 22;
   function lightState() {
     const t = world.lightT % LIGHT_CYCLE;
-    if (t < 7.5) return { ns: 'green', ew: 'red' };
-    if (t < 9) return { ns: 'yellow', ew: 'red' };
-    if (t < 16.5) return { ns: 'red', ew: 'green' };
-    return { ns: 'red', ew: 'yellow' };
+    if (t < 8) return { ns: 'green', ew: 'red', ped: false };
+    if (t < 9.5) return { ns: 'yellow', ew: 'red', ped: false };
+    if (t < 17.5) return { ns: 'red', ew: 'green', ped: false };
+    if (t < 19) return { ns: 'red', ew: 'yellow', ped: false };
+    // both ways red: the walking window, when people may step off the kerb
+    return { ns: 'red', ew: 'red', ped: true };
   }
 
   /* ------------------------------ effects ----------------------------- */
@@ -1819,8 +1821,9 @@
       if (d > -8 && d < 24 && (!best || d < best.d)) best = { r, from, to, d };
     }
     if (!best) return false;
-    // wait at the kerb for a gap in the traffic
-    if (!roadClearFor(p, best.r, isV)) { p.wait = 0.4; p.along = best.from; return true; }
+    // wait at the kerb unless the lights are holding the cars for people
+    const L = lightState();
+    if (!L.ped && !roadClearFor(p, best.r, isV)) { p.wait = 0.4; p.along = best.from; return true; }
     let c = cross[0];
     for (const x of cross) if (Math.abs(x - p.line.at) < Math.abs(c - p.line.at)) c = x;
     const zebra = c + (p.line.at > c ? 45 : -45);
@@ -2389,6 +2392,9 @@
       g.fillStyle = on ? color : 'rgba(255,255,255,.12)';
       g.beginPath(); g.arc(px2, y, 5, 0, TAU); g.fill();
     };
+    // the walking lamp: green only inside the window when both roads are held
+    g.fillStyle = L.ped ? '#37d67a' : 'rgba(255,255,255,.14)';
+    rr(g, px2 - 9, py2 - 34, 18, 14, 4); g.fill();
     set2(py2 - 68, ew === 'red', '#ff4d4d');
     set2(py2 - 58, ew === 'yellow', '#ffcc33');
     set2(py2 - 48, ew === 'green', '#37d67a');
