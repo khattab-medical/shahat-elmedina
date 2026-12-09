@@ -442,16 +442,16 @@ function buildBridge(b) {
   // The deck itself sits above the camera, so what the player actually sees
   // from the road is the girder edge and the joists under it.
   for (const dz of [-1, 1]) {
-    const fascia = new THREE.Mesh(new THREE.BoxGeometry((b.halfW * 2) / PX, 2.2, 0.34), concrete);
-    fascia.position.set(0, 9.6, dz * ((b.halfD / PX) - 0.17));
+    const fascia = new THREE.Mesh(new THREE.BoxGeometry((b.halfW * 2) / PX, 3.4, 0.34), concrete);
+    fascia.position.set(0, 8.5, dz * ((b.halfD / PX) - 0.17));
     g.add(fascia);
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry((b.halfW * 2) / PX, 0.35, 0.36), dark);
-    stripe.position.set(0, 8.9, dz * ((b.halfD / PX) - 0.17));
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry((b.halfW * 2) / PX, 0.4, 0.36), dark);
+    stripe.position.set(0, 6.95, dz * ((b.halfD / PX) - 0.17));
     g.add(stripe);
   }
   for (let i = -2; i <= 2; i++) {
-    const joist = new THREE.Mesh(new THREE.BoxGeometry((b.halfW * 2) / PX, 0.5, 0.42), dark);
-    joist.position.set(0, 6.9, i * 1.7);
+    const joist = new THREE.Mesh(new THREE.BoxGeometry((b.halfW * 2) / PX, 0.8, 0.5), dark);
+    joist.position.set(0, 6.6, i * 1.7);
     g.add(joist);
   }
   for (const dx of [-1, 1]) for (const dz of [-1, 1]) {
