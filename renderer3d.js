@@ -439,6 +439,21 @@ function buildBridge(b) {
   const rail2 = rail.clone();
   rail2.position.z = -(b.halfD / PX) + 0.1;
   g.add(rail2);
+  // The deck itself sits above the camera, so what the player actually sees
+  // from the road is the girder edge and the joists under it.
+  for (const dz of [-1, 1]) {
+    const fascia = new THREE.Mesh(new THREE.BoxGeometry((b.halfW * 2) / PX, 2.2, 0.34), concrete);
+    fascia.position.set(0, 9.6, dz * ((b.halfD / PX) - 0.17));
+    g.add(fascia);
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry((b.halfW * 2) / PX, 0.35, 0.36), dark);
+    stripe.position.set(0, 8.9, dz * ((b.halfD / PX) - 0.17));
+    g.add(stripe);
+  }
+  for (let i = -2; i <= 2; i++) {
+    const joist = new THREE.Mesh(new THREE.BoxGeometry((b.halfW * 2) / PX, 0.5, 0.42), dark);
+    joist.position.set(0, 6.9, i * 1.7);
+    g.add(joist);
+  }
   for (const dx of [-1, 1]) for (const dz of [-1, 1]) {
     const px = dx * ((b.halfW / PX) - 1.2), pz = dz * ((b.halfD / PX) - 1.0);
     const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.62, 10.2, 8), dark);
@@ -451,7 +466,7 @@ function buildBridge(b) {
   // camera height: the deck itself sits above the camera.
   const shade = new THREE.Mesh(
     new THREE.PlaneGeometry((b.halfW * 2) / PX, (b.halfD * 2) / PX),
-    new THREE.MeshBasicMaterial({ color: 0x0b1420, transparent: true, opacity: 0.3, depthWrite: false })
+    new THREE.MeshBasicMaterial({ color: 0x0b1420, transparent: true, opacity: 0.42, depthWrite: false })
   );
   shade.rotation.x = -Math.PI / 2;
   shade.position.set(b.x / PX, 0.06, b.y / PX);
