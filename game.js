@@ -33,7 +33,7 @@
   const fresh = () => ({
     name: '', cls: null, coins: 20, hearts: 3, maxHearts: 3, xp: 0, level: 1, energy: 100, maxEnergy: 100,
     inventory: [], missions: {}, stats: { collected: 0, begs: 0, carBegs: 0, bought: 0, earned: 0, hits: 0 },
-    day: 1, time: 0.34, soundOn: true, started: false, best: 0
+    day: 1, time: 0.34, soundOn: true, started: false, best: 0, zone: 'center'
   });
   let S = fresh();
 
@@ -375,7 +375,8 @@
     passingHorn(vol) { if (this.play('pass-horn', Math.min(0.35, vol), 0.9 + Math.random() * 0.2)) return false; return true; },
     hit() { this.nz(0.15, 0.18, 'lowpass', 260, 0.8); this.tone(92, 0.3, 'sine', 0.11, 46); },
     fall() { this.nz(0.07, 0.3, 'bandpass', 520, 0.7); this.tone(150, 0.24, 'sine', 0.06, 58, 0.12); },
-    getup() { this.nz(0.04, 0.16, 'bandpass', 900, 1); this.tone(220, 0.16, 'sine', 0.045, 300, 0.05); }
+    getup() { this.nz(0.04, 0.16, 'bandpass', 900, 1); this.tone(220, 0.16, 'sine', 0.045, 300, 0.05); },
+    travel() { this.nz(0.22, 0.42, 'lowpass', 760, 0.7); this.tone(170, 0.4, 'sine', 0.05, 250, 0.05); this.tone(392, 0.3, 'triangle', 0.03, 0, 0.26); }
   };
 
   /* ------------------------------ input ------------------------------ */
@@ -395,12 +396,49 @@
   window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
   window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
-  /* ------------------------------ world ------------------------------ */
-  const WORLD = { w: 3200, h: 2400 };
-  const ROADS_X = [620, 1620, 2620];
-  const ROADS_Y = [620, 1620];
+  /* ------------------------------ zones ------------------------------ */
+  // One city, four places. Each zone has its own street grid, its own
+  // buildings and its own crowd, and only the zone you are in is built,
+  // so a phone only ever holds one of them.
   const ROAD_HALF = 85;
   const WALK_BAND = 46;
+
+  const ZONES = {
+    center: {
+      id: 'center', name: 'وسط البلد', desc: 'العمارات والمحلات والمستشفى',
+      w: 3200, h: 2400, roadsX: [620, 1620, 2620], roadsY: [620, 1620],
+      ground: '#d8cba6', style: 'city', towers: 6,
+      peds: 30, cars: 16, coins: 16
+    },
+    market: {
+      id: 'market', name: 'السوق', desc: 'بسطات وشغل وحركة طول اليوم',
+      w: 2600, h: 2000, roadsX: [520, 1320, 2080], roadsY: [520, 1500],
+      ground: '#d6c49b', style: 'market', towers: 0,
+      peds: 34, cars: 8, coins: 18
+    },
+    housing: {
+      id: 'housing', name: 'الحتة السكنية', desc: 'بيوت وعيال وحواري ضيقة',
+      w: 2800, h: 2200, roadsX: [560, 1400, 2240], roadsY: [560, 1640],
+      ground: '#d2c7a7', style: 'housing', towers: 0,
+      peds: 26, cars: 10, coins: 14
+    },
+    village: {
+      id: 'village', name: 'القرية', desc: 'بره المدينة: تراب وبيوت وزرع',
+      w: 2200, h: 1800, roadsX: [1100], roadsY: [880],
+      ground: '#c9b489', style: 'village', towers: 0,
+      peds: 16, cars: 3, coins: 12
+    }
+  };
+  const ZONE_ORDER = ['center', 'market', 'housing', 'village'];
+  let ZONE = ZONES.center;
+
+  let WORLD = { w: ZONE.w, h: ZONE.h };
+  let ROADS_X = ZONE.roadsX.slice();
+  let ROADS_Y = ZONE.roadsY.slice();
+  let XSEGS = [];
+  let YSEGS = [];
+  let LINES = [];
+  const INTERSECTIONS = [];
 
   function segs(centers, total) {
     const out = [];
@@ -409,35 +447,68 @@
     out.push([start, total]);
     return out;
   }
-  const XSEGS = segs(ROADS_X, WORLD.w);
-  const YSEGS = segs(ROADS_Y, WORLD.h);
+
+  function walkLines() {
+    const lines = [];
+    for (const x of ROADS_X) {
+      lines.push({ axis: 'v', at: x - ROAD_HALF - 22, from: 60, to: WORLD.h - 60 });
+      lines.push({ axis: 'v', at: x + ROAD_HALF + 22, from: 60, to: WORLD.h - 60 });
+    }
+    for (const y of ROADS_Y) {
+      lines.push({ axis: 'h', at: y - ROAD_HALF - 22, from: 60, to: WORLD.w - 60 });
+      lines.push({ axis: 'h', at: y + ROAD_HALF + 22, from: 60, to: WORLD.w - 60 });
+    }
+    return lines;
+  }
 
   const world = {
+    zone: ZONE.id, style: ZONE.style, ground: ZONE.ground,
     width: WORLD.w, height: WORLD.h, roadsX: ROADS_X, roadsY: ROADS_Y, roadHalf: ROAD_HALF,
-    buildings: [], trees: [], benches: [], lamps: [], stalls: [], lights: [], props: [],
+    buildings: [], trees: [], benches: [], lamps: [], stalls: [], lights: [], props: [], decor: [],
     peds: [], cars: [], coins: [], floats: [], parts: [],
-    lightT: 0
+    lightT: 0, station: null, spawn: { x: 0, y: 0 }, fountain: null, hospital: null, questGiver: null
   };
 
-  const INTERSECTIONS = [];
-  for (const x of ROADS_X) for (const y of ROADS_Y) INTERSECTIONS.push({ x, y });
+  function recomputeGrid() {
+    WORLD = { w: ZONE.w, h: ZONE.h };
+    ROADS_X = ZONE.roadsX.slice();
+    ROADS_Y = ZONE.roadsY.slice();
+    XSEGS = segs(ROADS_X, WORLD.w);
+    YSEGS = segs(ROADS_Y, WORLD.h);
+    LINES = walkLines();
+    INTERSECTIONS.length = 0;
+    for (const x of ROADS_X) for (const y of ROADS_Y) INTERSECTIONS.push({ x, y });
+    world.zone = ZONE.id;
+    world.style = ZONE.style;
+    world.ground = ZONE.ground;
+    world.width = WORLD.w;
+    world.height = WORLD.h;
+    world.roadsX = ROADS_X;
+    world.roadsY = ROADS_Y;
+  }
+  recomputeGrid();
 
   function buildWorld() {
     world.buildings.length = 0; world.trees.length = 0; world.benches.length = 0;
     world.lamps.length = 0; world.stalls.length = 0; world.coins.length = 0;
     world.floats.length = 0; world.parts.length = 0;
+    world.props.length = 0; world.decor.length = 0;
+    world.fountain = null;
+    world.zone = ZONE.id; world.style = ZONE.style; world.ground = ZONE.ground;
+
+    const style = ZONE.style;
 
     XSEGS.forEach((xs, xi) => {
       YSEGS.forEach((ys, yi) => {
-        const isPark = (xi === 1 && yi === 0);
-        const isMarket = (xi === 2 && yi === 1);
         const x0 = xs[0] + WALK_BAND + 6, x1 = xs[1] - WALK_BAND - 6;
         const y0 = ys[0] + WALK_BAND + 6, y1 = ys[1] - WALK_BAND - 6;
         const bw = x1 - x0, bh = y1 - y0;
         if (bw < 90 || bh < 90) return;
 
+        const isPark = style === 'city' && xi === 1 && yi === 0;
+        const isMarketBlock = style === 'market' ? ((xi + yi) % 2 === 0) : (style === 'city' && xi === 2 && yi === 1);
+
         if (isPark) {
-          // park: trees, benches, a fountain
           for (let i = 0; i < 12; i++) {
             world.trees.push({ x: rnd(x0 + 30, x1 - 30), y: rnd(y0 + 30, y1 - 30), r: rnd(20, 30), seed: Math.random() });
           }
@@ -447,8 +518,9 @@
           world.fountain = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, r: 46 };
           return;
         }
-        if (isMarket) {
-          const cols = 3, rows = 2;
+
+        if (isMarketBlock) {
+          const cols = bw > 300 ? 3 : 2, rows = bh > 300 ? 2 : 1;
           for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) {
             const w = 130, h = 96;
             world.stalls.push({
@@ -457,51 +529,65 @@
               w: w, h: h, color: pick(THEME.cloth)
             });
           }
+          const sw = Math.min(bw * 0.46, 200), sh = Math.min(bh * 0.3, 140);
+          world.buildings.push({
+            x: x0 + (bw - sw) / 2, y: y0 + 6, w: sw, h: sh,
+            color: pick(THEME.building), roof: pick(THEME.roof),
+            floors: 1, seed: Math.random(), awning: pick(THEME.cloth)
+          });
           return;
         }
-        // ordinary block: a small grid of buildings with alleys between them
-        const cols = bw > 380 ? 2 : 1;
-        const rows = bh > 380 ? 2 : 1;
+
+        // an ordinary block: the zone decides how big and how tall the buildings are
+        let cols, rows, fill, floorH, awningP;
+        if (style === 'village') { cols = bw > 400 ? 3 : 2; rows = bh > 300 ? 2 : 1; fill = 0.52; floorH = 240; awningP = 0.08; }
+        else if (style === 'housing') { cols = bw > 320 ? 3 : 2; rows = bh > 320 ? 3 : 2; fill = 0.70; floorH = 58; awningP = 0.18; }
+        else if (style === 'market') { cols = bw > 300 ? 2 : 1; rows = bh > 300 ? 2 : 1; fill = 0.74; floorH = 130; awningP = 0.92; }
+        else { cols = bw > 380 ? 2 : 1; rows = bh > 380 ? 2 : 1; fill = 0.78; floorH = 70; awningP = 0.45; }
+
         for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) {
           const cw = bw / cols, ch = bh / rows;
-          const w = cw * 0.78, h = ch * 0.78;
+          const w = cw * fill, h = ch * fill;
           if (w < 80 || h < 80) continue;
           world.buildings.push({
             x: x0 + c * cw + (cw - w) / 2, y: y0 + r * ch + (ch - h) / 2, w: w, h: h,
             color: pick(THEME.building), roof: pick(THEME.roof),
-            floors: Math.max(2, Math.round(h / 70)), seed: Math.random(),
-            awning: Math.random() < 0.45 ? pick(THEME.cloth) : null
+            floors: Math.max(1, Math.round(h / floorH)), seed: Math.random(),
+            awning: Math.random() < awningP ? pick(THEME.cloth) : null
           });
         }
-        // a few things in the plaza between buildings
-        for (let i = 0; i < 3; i++) {
+
+        // courtyards: trees and planters between the buildings
+        const yard = style === 'village' ? 7 : style === 'housing' ? 4 : 3;
+        for (let i = 0; i < yard; i++) {
           world.props.push({
             x: rnd(x0, x1), y: rnd(y0, y1),
-            kind: Math.random() < 0.6 ? 'tree' : 'planter', seed: Math.random()
+            kind: Math.random() < (style === 'village' ? 0.8 : 0.6) ? 'tree' : 'planter', seed: Math.random()
           });
         }
       });
     });
 
     // street lamps along every sidewalk
-    for (const x of ROADS_X) for (let y = 120; y < WORLD.h; y += 300) {
-      world.lamps.push({ x: x - ROAD_HALF - 14, y: y }, { x: x + ROAD_HALF + 14, y: y + 150 });
+    const lampGap = style === 'village' ? 420 : style === 'housing' ? 340 : 300;
+    for (const x of ROADS_X) for (let y = 120; y < WORLD.h; y += lampGap) {
+      world.lamps.push({ x: x - ROAD_HALF - 14, y: y }, { x: x + ROAD_HALF + 14, y: y + lampGap / 2 });
     }
-    for (const y of ROADS_Y) for (let x = 120; x < WORLD.w; x += 300) {
-      world.lamps.push({ x: x, y: y - ROAD_HALF - 14 }, { x: x + 150, y: y + ROAD_HALF + 14 });
+    for (const y of ROADS_Y) for (let x = 120; x < WORLD.w; x += lampGap) {
+      world.lamps.push({ x: x, y: y - ROAD_HALF - 14 }, { x: x + lampGap / 2, y: y + ROAD_HALF + 14 });
     }
     world.lights = INTERSECTIONS.map((i) => ({ x: i.x, y: i.y }));
 
-    // street furniture: dumpsters and cones on the kerb line
-    world.decor = [];
+    // street furniture on the kerb line: fewer of them in the village
+    const decoGap = style === 'village' ? 1100 : 640;
     for (const x of ROADS_X) {
-      for (let y = 320; y < WORLD.h; y += 640) {
+      for (let y = 320; y < WORLD.h; y += decoGap) {
         world.decor.push({ x: x + ROAD_HALF + 18, y: y + rnd(-40, 40), kind: 'dumpster', seed: Math.random() });
         world.decor.push({ x: x - ROAD_HALF - 18, y: y + 300, kind: 'cone', seed: Math.random() });
       }
     }
     for (const y of ROADS_Y) {
-      for (let x = 320; x < WORLD.w; x += 640) {
+      for (let x = 320; x < WORLD.w; x += decoGap) {
         world.decor.push({ x: x + rnd(-40, 40), y: y - ROAD_HALF - 18, kind: 'dumpster', seed: Math.random() });
         world.decor.push({ x: x + 300, y: y + ROAD_HALF + 18, kind: 'cone', seed: Math.random() });
       }
@@ -514,6 +600,14 @@
       if (b.w < 140 || b.h < 120) continue;
       const d = hyp(b.x + b.w / 2 - (ROADS_X[0] + ROAD_HALF + 24), b.y + b.h / 2 - 780);
       if (d < bestD) { bestD = d; pickB = b; }
+    }
+    if (!pickB) {
+      // the village has no big building, so it gets one for the health unit
+      pickB = {
+        x: ROADS_X[0] + ROAD_HALF + 70, y: 640, w: 200, h: 150,
+        color: '#e8eef7', roof: '#c9553f', floors: 1, seed: 0.4, awning: null
+      };
+      world.buildings.push(pickB);
     }
     if (pickB) {
       pickB.hospital = true;
@@ -528,8 +622,17 @@
       };
     }
 
+    // the bus stop: where you catch the bus to another zone. It sits on the
+    // pavement, never in the middle of a road, whatever the zone's grid is.
+    const clearY = (y) => ROADS_Y.every((ry) => Math.abs(y - ry) > ROAD_HALF + WALK_BAND + 26);
+    let sy = Math.min(WORLD.h - 300, 900);
+    for (const ry of ROADS_Y) if (Math.abs(sy - ry) <= ROAD_HALF + WALK_BAND + 26) sy = ry + ROAD_HALF + WALK_BAND + 44;
+    if (sy > WORLD.h - 240) sy = WORLD.h - 240;
+    while (!clearY(sy) && sy > 240) sy -= 40;
+    world.spawn = { x: ROADS_X[0] + ROAD_HALF + 22, y: sy };
+    world.station = { x: ROADS_X[0] + ROAD_HALF + 36, y: sy };
+
     // street props: trees, planters, bins along the sidewalks
-    world.props.length = 0;
     const addProp = (x, y) => {
       const k = Math.random();
       world.props.push({ x: x, y: y, kind: k < 0.45 ? 'tree' : k < 0.75 ? 'planter' : 'bin', seed: Math.random() });
@@ -544,20 +647,6 @@
 
   /* ----------------------------- entities ---------------------------- */
   const SKIN = THEME.skin, CLOTH = THEME.cloth;
-
-  function walkLines() {
-    const lines = [];
-    for (const x of ROADS_X) {
-      lines.push({ axis: 'v', at: x - ROAD_HALF - 22, from: 60, to: WORLD.h - 60 });
-      lines.push({ axis: 'v', at: x + ROAD_HALF + 22, from: 60, to: WORLD.h - 60 });
-    }
-    for (const y of ROADS_Y) {
-      lines.push({ axis: 'h', at: y - ROAD_HALF - 22, from: 60, to: WORLD.w - 60 });
-      lines.push({ axis: 'h', at: y + ROAD_HALF + 22, from: 60, to: WORLD.w - 60 });
-    }
-    return lines;
-  }
-  const LINES = walkLines();
 
   function makeQuestGiver() {
     const line = LINES.filter((l) => l.axis === 'v' && l.at > ROADS_X[0])[0] || LINES[0];
@@ -634,14 +723,51 @@
 
   function resetEntities() {
     world.peds.length = 0;
-    for (let i = 0; i < 30; i++) world.peds.push(makePed());
-    world.questGiver = makeQuestGiver();
-    world.peds.push(world.questGiver);
+    for (let i = 0; i < (ZONE.peds || 26); i++) world.peds.push(makePed());
+    // أبو خليل waits in وسط البلد, so a mission is always a walk or a bus away
+    world.questGiver = ZONE.id === 'center' ? makeQuestGiver() : null;
+    if (world.questGiver) world.peds.push(world.questGiver);
     world.cars.length = 0;
-    for (let i = 0; i < 16; i++) world.cars.push(makeCar());
+    for (let i = 0; i < (ZONE.cars || 10); i++) world.cars.push(makeCar());
     rebuildColliders();
     world.coins.length = 0;
-    for (let i = 0; i < 16; i++) { const p = randomSidewalkPoint(); spawnCoin(p.x, p.y); }
+    for (let i = 0; i < (ZONE.coins || 14); i++) { const p = randomSidewalkPoint(); spawnCoin(p.x, p.y); }
+  }
+
+  /* ------------------------------- travel ----------------------------- */
+  function applyZone(id) {
+    const z = ZONES[id] || ZONES.center;
+    ZONE = z;
+    S.zone = z.id;
+    recomputeGrid();
+    buildWorld();
+    rebuildColliders();
+    resetEntities();
+  }
+
+  function travelTo(id) {
+    if (!running || paused) return;
+    const z = ZONES[id];
+    if (!z || id === ZONE.id) return;
+    if (watchId) stopWatch();
+    for (const m of document.querySelectorAll('.modal.open')) m.classList.remove('open');
+    paused = false;
+    applyZone(id);
+    player.x = world.spawn.x;
+    player.y = world.spawn.y;
+    player.moving = false; player.walkT = 0;
+    player.knockedT = 0; player.dead = false; player.invuln = 1.5; player.begCool = 0;
+    player.fallAngle = 0; player.knockVx = 0; player.knockVy = 0;
+    cam.x = clamp(player.x - viewW / 2, 0, Math.max(0, WORLD.w - viewW));
+    cam.y = clamp(player.y - viewH / 2, 0, Math.max(0, WORLD.h - viewH));
+    world.lightT = 0;
+    if (window.__bc) window.__bc.stamp = (window.__bc.stamp || 0) + 1;
+    if (window.Net && window.Net.setZone) window.Net.setZone(id);
+    Sfx.travel();
+    toast('وصلت ' + ZONE.name + ' — ' + ZONE.desc, 'good');
+    updateHud();
+    paintZoneBadge();
+    saveGame();
   }
 
   /* ----------------------------- collision --------------------------- */
@@ -758,7 +884,7 @@
     const txt = document.getElementById('hud-net-txt');
     if (status === 'online') {
       pill.classList.add('on');
-      txt.textContent = n > 0 ? ('معاك ' + (n + 1) + ' لاعبين') : 'متصل — لوحدك';
+      txt.textContent = n > 0 ? ('معاك ' + (n + 1) + ' هنا') : 'متصل — لوحدك هنا';
     } else if (status === 'connecting') {
       pill.classList.add('wait');
       txt.textContent = 'بيتصل…';
@@ -797,10 +923,13 @@
       nm.textContent = p.name || 'لاعب';
       const lv = document.createElement('span');
       lv.className = 'lv';
-      lv.textContent = 'مستوى ' + (p.level || 1);
+      const pz = ZONES[p.zone || 'center'] || ZONES.center;
+      lv.textContent = 'مستوى ' + (p.level || 1) + ' · ' + pz.name;
+      const here = (p.zone || 'center') === ZONE.id;
       const btn = document.createElement('button');
       btn.className = 'btn small';
-      btn.textContent = 'اتفرج';
+      btn.textContent = here ? 'اتفرج' : 'مش هنا';
+      btn.disabled = !here;
       btn.onclick = () => startWatch(p.id);
       const gb = document.createElement('button');
       gb.className = 'btn small';
@@ -815,6 +944,11 @@
     if (!window.Net || !window.Net.players) return;
     const p = window.Net.players.get(id);
     if (!p) { toast('اللاعب مش موجود', 'bad'); return; }
+    if ((p.zone || 'center') !== ZONE.id) {
+      const pz = ZONES[p.zone || 'center'] || ZONES.center;
+      toast('اللاعب ده في ' + pz.name + ' — روح هناك بالباص', 'bad');
+      return;
+    }
     watchId = id;
     window.Net.setSpectator(true);
     const nmEl = $('watch-name');
@@ -1759,6 +1893,25 @@
     g.beginPath(); g.arc(t.x - t.r * 0.25, t.y - t.r * 0.7, t.r * 0.72, 0, TAU); g.fill();
   }
 
+  function drawStation(g, st) {
+    g.save();
+    g.translate(st.x, st.y);
+    g.fillStyle = 'rgba(20,30,45,.16)';
+    g.beginPath(); g.ellipse(0, 8, 34, 12, 0, 0, TAU); g.fill();
+    g.fillStyle = '#2f6fbf';
+    g.fillRect(-30, -28, 60, 9);
+    g.fillStyle = '#8d98a6';
+    g.fillRect(-26, -20, 5, 28);
+    g.fillRect(21, -20, 5, 28);
+    g.fillStyle = '#f2c14e';
+    g.fillRect(-17, -48, 34, 17);
+    g.fillStyle = '#12202f';
+    g.font = 'bold 10px Tahoma, sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('مواصلات', 0, -39);
+    g.restore();
+  }
+
   function drawDecor(g, d) {
     if (d.kind === 'dumpster') {
       g.fillStyle = 'rgba(0,0,0,.18)';
@@ -1978,13 +2131,14 @@
     for (const b of world.benches) if (inView(b.x, b.y, 80)) drawBench(ctx, b);
     for (const p of world.props) if (inView(p.x, p.y, 60)) drawProp(ctx, p);
     for (const d of (world.decor || [])) if (inView(d.x, d.y, 60)) drawDecor(ctx, d);
+    if (world.station && inView(world.station.x, world.station.y, 120)) drawStation(ctx, world.station);
 
     // depth-sorted actors
     const actors = [];
     for (const p of world.peds) if (inView(p.x, p.y, 80)) actors.push({ y: p.y, kind: 'ped', ref: p });
     for (const c of world.cars) if (inView(c.x, c.y, 200)) actors.push({ y: c.y, kind: 'car', ref: c });
     for (const c of world.coins) if (inView(c.x, c.y, 60)) actors.push({ y: c.y, kind: 'coin', ref: c });
-    if (window.Net) for (const rp of window.Net.players.values()) if (inView(rp.x, rp.y, 90)) actors.push({ y: rp.y, kind: 'remote', ref: rp });
+    if (window.Net) for (const rp of window.Net.players.values()) if ((rp.zone || 'center') === ZONE.id && inView(rp.x, rp.y, 90)) actors.push({ y: rp.y, kind: 'remote', ref: rp });
     actors.push({ y: player.y, kind: 'player', ref: player });
     actors.sort((a, b) => a.y - b.y);
 
@@ -2162,6 +2316,52 @@
       ? cur.title + ' (' + Math.min(cur.goal, Math.floor(cur.of(S))) + '/' + cur.goal + ')'
       : 'كل المهام خلصت 🎉';
     $('btn-beg').classList.toggle('cool', player.begCool > 0 || S.energy < 8);
+    paintZoneBadge();
+  }
+
+  function paintZoneBadge() {
+    const b = $('zone-badge');
+    if (b && b.textContent !== ZONE.name) b.textContent = ZONE.name;
+  }
+
+  function nearStation() {
+    const st = world.station;
+    if (!st || player.dead) return false;
+    return hyp(player.x - st.x, player.y - st.y) < 112;
+  }
+
+  function updateStationPanel() {
+    const panel = $('travel-panel');
+    if (!panel) return;
+    const near = nearStation();
+    if (near !== panel.classList.contains('on')) panel.classList.toggle('on', near);
+    if (near) {
+      const here = $('travel-here');
+      if (here && here.textContent !== ZONE.name) here.textContent = ZONE.name;
+    }
+  }
+
+  function renderTravelList() {
+    const box = $('travel-list');
+    if (!box) return;
+    const from = $('travel-from');
+    if (from) from.textContent = ZONE.name;
+    box.innerHTML = '';
+    for (const id of ZONE_ORDER) {
+      const z = ZONES[id];
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'travel-row' + (id === ZONE.id ? ' here' : '');
+      const nm = document.createElement('b');
+      nm.textContent = z.name;
+      const ds = document.createElement('span');
+      ds.textContent = id === ZONE.id ? 'انت هنا' : z.desc;
+      row.appendChild(nm);
+      row.appendChild(ds);
+      if (id === ZONE.id) row.disabled = true;
+      else row.onclick = () => { $('modal-travel').classList.remove('open'); paused = false; travelTo(id); };
+      box.appendChild(row);
+    }
   }
 
   function renderShop() {
@@ -2228,6 +2428,7 @@
       if (id === 'modal-shop') renderShop();
       if (id === 'modal-missions') renderMissions();
       if (id === 'modal-watch') renderWatchList();
+      if (id === 'modal-travel') renderTravelList();
       m.classList.add('open');
       paused = id === 'modal-pause';
     } else {
@@ -2287,6 +2488,8 @@
   $('btn-watch').onclick = () => toggleModal('modal-watch');
   $('btn-watch-stop').onclick = () => stopWatch();
   $('btn-pause').onclick = () => toggleModal('modal-pause');
+  const travelOpenBtn = $('travel-open');
+  if (travelOpenBtn) travelOpenBtn.onclick = () => toggleModal('modal-travel');
   const hospHealBtn = $('hosp-heal');
   if (hospHealBtn) hospHealBtn.onclick = () => healAtHospital();
   const hospOkBtn = $('hosp-ok');
@@ -2374,20 +2577,10 @@
 
   function startGame(isNew) {
     Sfx.init();                 // the tap that starts the game is also what unlocks audio
-    if (isNew) {
-      buildWorld();
-      rebuildColliders();
-      resetEntities();
-      player.x = ROADS_X[0] + ROAD_HALF + 24;
-      player.y = 780;
-      player.energy = S.energy = S.maxEnergy;
-    } else {
-      buildWorld();
-      rebuildColliders();
-      resetEntities();
-      player.x = ROADS_X[0] + ROAD_HALF + 24;
-      player.y = 780;
-    }
+    applyZone(ZONES[S.zone] ? S.zone : 'center');
+    player.x = world.spawn.x;
+    player.y = world.spawn.y;
+    if (isNew) player.energy = S.energy = S.maxEnergy;
     cam.x = clamp(player.x - viewW / 2, 0, Math.max(0, WORLD.w - viewW));
     cam.y = clamp(player.y - viewH / 2, 0, Math.max(0, WORLD.h - viewH));
     running = true;
@@ -2396,7 +2589,7 @@
     if (window.__bc) window.__bc.stamp = (window.__bc.stamp || 0) + 1;
     if (window.Net && !window.Net.client) {
       window.Net.connect({
-        id: MY_ID, room: ROOM, name: S.name || 'شحات', cls: S.cls || 'street',
+        id: MY_ID, room: ROOM, name: S.name || 'شحات', cls: S.cls || 'street', zone: ZONE.id,
         onStatus: (st, n) => netPill(st, window.Net.count()),
         onJoin: (p) => toast((p.name || 'لاعب') + ' دخل المدينة', 'good'),
         onLeave: (id) => { if (id === watchId) { stopWatch(); toast('اللاعب خرج من المدينة', 'bad'); } },
@@ -2419,13 +2612,14 @@
     world.lightT += dt;
     if (running && !paused) {
       if (window.Net && window.Net.status === 'online') {
-        const nc = window.Net.count();
-        if (nc !== lastNetCount) { lastNetCount = nc; netPill('online', nc); }
+        const here = window.Net.countHere();
+        if (here !== lastNetCount) { lastNetCount = here; netPill('online', here); }
       }
       updateCars(dt);            // cars first, so a car that reaches the player knocks them down
       if (!watchId) updatePlayer(dt);
       updatePeds(dt);
       updateHospitalPanel();
+      updateStationPanel();
       updateCoins(dt);
       updateFx(dt);
       Sfx.tick(dt, player);
@@ -2576,7 +2770,12 @@
     give: (n) => { addCoins(n); },
     xp: (n) => { addXp(n); },
     coinsNear: () => { for (const c of world.coins) { player.x = c.x; player.y = c.y; } },
-    net: () => (window.Net ? { status: window.Net.status, id: window.Net.id, room: window.Net.room, players: Array.from(window.Net.players.values()).map((p) => ({ id: p.id, name: p.name, x: Math.round(p.x), y: Math.round(p.y) })) } : null),
+    net: () => (window.Net ? { status: window.Net.status, id: window.Net.id, room: window.Net.room, zone: window.Net.zone, players: Array.from(window.Net.players.values()).map((p) => ({ id: p.id, name: p.name, zone: p.zone || 'center', x: Math.round(p.x), y: Math.round(p.y) })) } : null),
+    zone: () => ({ id: ZONE.id, name: ZONE.name, style: ZONE.style, w: WORLD.w, h: WORLD.h, roadsX: ROADS_X, roadsY: ROADS_Y, spawn: world.spawn, station: world.station, buildings: world.buildings.length, peds: world.peds.length, cars: world.cars.length, coins: world.coins.length, questGiver: !!world.questGiver }),
+    zones: () => ZONE_ORDER.map((id) => ({ id: id, name: ZONES[id].name })),
+    travel: (id) => { travelTo(id); return ZONE.id; },
+    nearStation: () => nearStation(),
+    stationOpen: () => { const p = document.getElementById('travel-panel'); return !!p && p.classList.contains('on'); },
     moveTo: (x, y) => { player.x = x; player.y = y; },
     running: () => running && !paused,
     watchId: () => watchId,

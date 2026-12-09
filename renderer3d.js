@@ -21,7 +21,8 @@ const FILES = {
     'city-kit-commercial__building-a', 'city-kit-commercial__building-c', 'city-kit-commercial__building-e',
     'city-kit-commercial__building-f', 'city-kit-commercial__building-g', 'city-kit-commercial__building-i',
     'city-kit-commercial__building-j', 'city-kit-commercial__building-k', 'city-kit-commercial__building-l',
-    'city-kit-commercial__building-m', 'city-kit-commercial__building-n'
+    'city-kit-commercial__building-m', 'city-kit-commercial__building-n',
+    'city-kit-commercial__low-detail-building-wide-a'
   ],
   towers: [
     'city-kit-commercial__building-skyscraper-a', 'city-kit-commercial__building-skyscraper-b',
@@ -83,6 +84,22 @@ const R = {
 };
 
 function pick(arr, seed) { return arr[Math.abs(Math.floor(seed)) % arr.length]; }
+
+// A painted sign: the bus stop, and anything else that needs a name on it.
+function makeSignTex(text, bg, fg) {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 96;
+  const x = c.getContext('2d');
+  x.fillStyle = bg || '#12202f'; x.fillRect(0, 0, 256, 96);
+  x.strokeStyle = fg || '#ffd75e'; x.lineWidth = 6; x.strokeRect(3, 3, 250, 90);
+  x.fillStyle = fg || '#ffd75e';
+  x.font = 'bold 52px Tahoma, sans-serif';
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillText(text, 128, 50);
+  const tex = new THREE.CanvasTexture(c);
+  tex.anisotropy = 4;
+  return tex;
+}
 
 /* --------------------------- scene skeleton -------------------------- */
 function initRenderer() {
@@ -146,7 +163,8 @@ function resize() {
 function buildGround(world) {
   const W = world.width / PX, H = world.height / PX;
   const geo = new THREE.PlaneGeometry(W + 60, H + 60);
-  const mat = new THREE.MeshLambertMaterial({ color: 0xd8cba6 });
+  const mat = new THREE.MeshLambertMaterial({ color: world.ground || 0xd8cba6 });
+  R.groundTint = new THREE.Color(world.ground || '#d8cba6');
   R.ground = new THREE.Mesh(geo, mat);
   R.ground.rotation.x = -Math.PI / 2;
   R.ground.position.set(W / 2, -0.02, H / 2);
@@ -289,12 +307,14 @@ function buildCity(world) {
   R.cityGroup = new THREE.Group();
   R.scene.add(R.cityGroup);
 
-  let towerBudget = 4;
+  const zc = ZONE3D[world.style] || ZONE3D.city;
+  const normalModels = zc.models();
+  let towerBudget = zc.towers;
   for (const b of world.buildings) {
     const area = (b.w / PX) * (b.h / PX);
     const isTower = towerBudget > 0 && area > 190 && Math.random() < 0.5;
     if (isTower) towerBudget--;
-    placeBuilding(world, b, isTower, isTower ? R.models.towers : R.models.buildings);
+    placeBuilding(world, b, isTower, isTower ? R.models.towers : normalModels);
   }
 
   // shopfronts: an awning and a lit sign with the shop's name
@@ -388,7 +408,39 @@ function buildCity(world) {
     water.position.set(f.x / PX, 0.6, f.y / PX);
     R.cityGroup.add(water);
   }
+  if (world.station) buildStation(world.station);
   buildNightGlow(world);
+}
+
+// Which models a zone is built from, so the four places do not look alike.
+const ZONE3D = {
+  city: { towers: 6, models: () => R.models.buildings },
+  market: { towers: 0, models: () => R.models.shops },
+  housing: { towers: 0, models: () => R.models.houses },
+  village: { towers: 0, models: () => R.models.houses }
+};
+
+function buildStation(st) {
+  const g = new THREE.Group();
+  const post = new THREE.MeshLambertMaterial({ color: 0x8d98a6 });
+  const roof = new THREE.MeshLambertMaterial({ color: 0x2f6fbf });
+  const top = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.16, 1.8), roof);
+  top.position.set(0, 2.5, 0);
+  g.add(top);
+  for (const dx of [-1.4, 1.4]) for (const dz of [-0.7, 0.7]) {
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.5, 6), post);
+    p.position.set(dx, 1.25, dz);
+    g.add(p);
+  }
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.12, 0.55), new THREE.MeshLambertMaterial({ color: 0x9a6b3f }));
+  seat.position.set(0, 0.55, 0.35);
+  g.add(seat);
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 0.75),
+    new THREE.MeshBasicMaterial({ map: makeSignTex('مواصلات', '#12202f', '#f2c14e'), side: THREE.DoubleSide }));
+  sign.position.set(0, 3.1, 0);
+  g.add(sign);
+  g.position.set(st.x / PX, 0, st.y / PX);
+  R.cityGroup.add(g);
 }
 
 function buildNightGlow(world) {
@@ -620,6 +672,7 @@ function syncActors(dt, G) {
   const seen = new Set();
   if (net && net.players) {
     for (const rp of net.players) {
+      if ((rp.zone || 'center') !== G.world.zone) continue;
       seen.add(rp.id);
       let rec = R.remotes3d.get(rp.id);
       if (!rec) {
@@ -688,7 +741,10 @@ function applyTime(hour) {
     R.nightGlow.visible = night > 0.05;
     R.nightGlow.material.opacity = night * 0.95;
   }
-  if (R.ground) R.ground.material.color.setHSL(0.11, 0.30, 0.30 + 0.42 * k);
+  if (R.ground) {
+    if (!R.groundTint) R.groundTint = new THREE.Color('#d8cba6');
+    R.ground.material.color.copy(R.groundTint).multiplyScalar(0.38 + 0.66 * k);
+  }
 }
 
 /* ------------------------------ camera ------------------------------ */
@@ -706,8 +762,13 @@ function updateCamera(dt, G) {
 function buildFor(G) {
   const world = G.world;
   R.stamp = G.stamp;
-  if (!R.ground) buildGround({ width: 3200, height: 2400 });
-  if (!R.roadGroup) buildRoads({ width: 3200, height: 2400, roadsX: [620, 1620, 2620], roadsY: [620, 1620] });
+  if (!R.ground || R.builtZone !== world.zone) {
+    if (R.ground) { R.scene.remove(R.ground); R.ground = null; }
+    if (R.roadGroup) { R.scene.remove(R.roadGroup); R.roadGroup = null; }
+    buildGround(world);
+    buildRoads(world);
+    R.builtZone = world.zone;
+  }
   buildCity(world);
   buildActors(world);
   const p = G.player;
@@ -791,6 +852,12 @@ async function boot() {
   R.models = {
     buildings: FILES.buildings.map((n) => byName.get(n)).filter(Boolean),
     towers: FILES.towers.map((n) => byName.get(n)).filter(Boolean),
+    shops: ['city-kit-commercial__building-k', 'city-kit-commercial__building-l',
+      'city-kit-commercial__building-m', 'city-kit-commercial__building-n',
+      'city-kit-commercial__building-a'].map((n) => byName.get(n)).filter(Boolean),
+    houses: ['city-kit-commercial__low-detail-building-wide-a', 'city-kit-commercial__building-f',
+      'city-kit-commercial__building-g', 'city-kit-commercial__building-i',
+      'city-kit-commercial__building-j', 'city-kit-commercial__building-e'].map((n) => byName.get(n)).filter(Boolean),
     cars: FILES.cars.map((n) => byName.get(n)).filter(Boolean),
     trees: FILES.trees.map((n) => byName.get(n)).filter(Boolean),
     bushes: FILES.bushes.map((n) => byName.get(n)).filter(Boolean),

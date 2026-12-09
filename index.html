@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="style.css">
 <script>
-  window.__BUILD = 'bc-2026-12-09-d1';
+  window.__BUILD = 'bc-2026-12-09-z1';
   (function () {
     function glInfo() {
       try {
@@ -187,6 +187,7 @@
     </div>
 
     <canvas id="mini" class="minimap" width="120" height="96"></canvas>
+    <div class="zone-badge" id="zone-badge">وسط البلد</div>
 
     <div class="joystick" id="joy"><div class="stick" id="joy-stick"></div></div>
 
@@ -224,6 +225,20 @@
       <div class="hp-title"><svg class="ic"><use href="#i-heart"/></svg> المستشفى</div>
       <div class="hp-sub">العلاج هنا أرخص من إسعاف الشارع</div>
       <button class="btn primary small" id="hosp-heal">اتعالج</button>
+    </div>
+
+    <div class="hosp-panel travel" id="travel-panel">
+      <div class="hp-title">محطة المواصلات</div>
+      <div class="hp-sub">انت في <b id="travel-here">—</b></div>
+      <button class="btn primary small" id="travel-open">سافر لمنطقة تانية</button>
+    </div>
+
+    <div class="modal" id="modal-travel">
+      <div class="modal-card">
+        <div class="modal-head"><h3>المواصلات</h3><button class="x" data-close="modal-travel">✕</button></div>
+        <div class="shop-coins">من <b id="travel-from">—</b> — اختار تروح فين</div>
+        <div class="travel-list" id="travel-list"></div>
+      </div>
     </div>
 
     <div class="modal" id="modal-quest">

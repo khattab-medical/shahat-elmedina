@@ -14,6 +14,7 @@
   const Net = {
     id: null,
     room: 'city',
+    zone: 'center',
     name: '',
     status: 'idle',
     players: new Map(),
@@ -36,6 +37,7 @@
       this.room = opts.room || 'city';
       this.name = opts.name || 'شحات';
       this.cls = opts.cls || 'street';
+      this.zone = opts.zone || 'center';
       this.onStatus = opts.onStatus || null;
       this.onJoin = opts.onJoin || null;
       this.onLeave = opts.onLeave || null;
@@ -89,10 +91,11 @@
         }
         if (d.t && Date.now() - d.t > self.staleMs) return; // stale retained message from a closed tab
         const prev = self.players.get(pid);
-        const rec = prev || { id: pid, x: d.x, y: d.y, tx: d.x, ty: d.y, f: 1, m: 0, name: d.n, cls: d.c, level: d.l, walkT: 0, seen: 0, fresh: true };
+        const rec = prev || { id: pid, x: d.x, y: d.y, tx: d.x, ty: d.y, f: 1, m: 0, name: d.n, cls: d.c, level: d.l, zone: d.z || 'center', walkT: 0, seen: 0, fresh: true };
         rec.tx = d.x; rec.ty = d.y; rec.f = d.f || 1; rec.m = d.m || 0;
         rec.name = d.n || rec.name || 'لاعب';
         rec.cls = d.c || rec.cls; rec.level = d.l || rec.level;
+        rec.zone = d.z || rec.zone || 'center';
         rec.seen = Date.now();
         if (!prev) { rec.x = d.x; rec.y = d.y; self.players.set(pid, rec); if (self.onJoin) self.onJoin(rec); }
       });
@@ -108,7 +111,7 @@
       if (!this.client || !this.client.connected) return;
       const p = window.__bc ? window.__bc.player : { x: 0, y: 0, face: 1, moving: false };
       const payload = Object.assign({
-        n: this.name, c: this.cls, l: window.__bc ? window.__bc.state.level : 1,
+        n: this.name, c: this.cls, l: window.__bc ? window.__bc.state.level : 1, z: this.zone,
         x: Math.round(p.x), y: Math.round(p.y), f: p.face || 1, m: p.moving ? 1 : 0,
         t: Date.now()
       }, extra || {});
@@ -164,6 +167,20 @@
         this.client.publish(this.topic() + this.id, JSON.stringify({ bye: 1 }), { qos: 0, retain: true });
         this.client.end(true);
       }
+    },
+
+    // Moving to another zone: tell the room, so the player list shows where everyone is.
+    setZone(z) {
+      if (!z || z === this.zone) return;
+      this.zone = z;
+      if (!this.client || !this.client.connected) return;
+      this.publish({ join: 1 });
+    },
+
+    countHere() {
+      let n = 0;
+      for (const p of this.players.values()) if ((p.zone || 'center') === this.zone) n++;
+      return n;
     },
 
     setStatus(s) {
