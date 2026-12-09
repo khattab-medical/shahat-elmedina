@@ -186,7 +186,7 @@ body.mode3d #cv{display:none}
 .zone-badge{position:absolute;top:calc(78px + 100px + env(safe-area-inset-top,0px));left:10px;z-index:6;
   background:rgba(9,15,24,.72);border:1px solid var(--line);border-radius:999px;padding:3px 10px;
   font:700 11px/1.2 Tahoma,sans-serif;color:#ffe9a8;pointer-events:none;backdrop-filter:blur(6px)}
-.hosp-panel.travel{bottom:280px;border-color:rgba(80,160,255,.45)}
+.hosp-panel.travel{bottom:120px;border-color:rgba(80,160,255,.45);padding:10px 14px}
 .hosp-panel.travel .hp-title{color:#cfe6ff}
 .travel-list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
 .travel-row{display:flex;flex-direction:column;gap:2px;text-align:right;padding:10px 12px;border-radius:12px;

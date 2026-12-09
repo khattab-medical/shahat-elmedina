@@ -268,7 +268,7 @@ function bboxOf(obj) {
   return { box: b, size };
 }
 
-function placeBuilding(world, b, isTower, models) {
+function placeBuilding(world, b, isTower, models, maxHIn) {
   const g = models[Math.abs(Math.floor(b.seed * 997)) % models.length];
   if (!g) return null;
   const root = g.scene;
@@ -276,10 +276,10 @@ function placeBuilding(world, b, isTower, models) {
   const rw = b.w / PX, rd = b.h / PX;
   const rot = Math.random() < 0.5 ? 0 : Math.PI / 2;
   const mw = rot ? size.z : size.x, md = rot ? size.x : size.z;
-  const maxH = isTower ? 52 : 30;
+  const maxH = maxHIn || (isTower ? 52 : 30);
   let s = Math.min(rw / mw, rd / md);
   s = Math.min(s, maxH / size.y);
-  s = Math.max(s, 0.5);
+  s = Math.max(s, maxH < 12 ? 0.2 : 0.5);
   const clone = root.clone(true);
   clone.scale.setScalar(s);
   clone.rotation.y = rot;
@@ -314,7 +314,7 @@ function buildCity(world) {
     const area = (b.w / PX) * (b.h / PX);
     const isTower = towerBudget > 0 && area > 190 && Math.random() < 0.5;
     if (isTower) towerBudget--;
-    placeBuilding(world, b, isTower, isTower ? R.models.towers : normalModels);
+    placeBuilding(world, b, isTower, isTower ? R.models.towers : normalModels, isTower ? 52 : zc.maxH);
   }
 
   // shopfronts: an awning and a lit sign with the shop's name
@@ -359,7 +359,9 @@ function buildCity(world) {
     placeModel(pick(R.models.trees, t.x + t.y), t.x / PX, t.y / PX, 1.1 + (t.r - 20) / 30, Math.random() * 6.28);
   }
   for (const p of world.props) {
-    if (p.kind === 'tree') placeModel(pick(R.models.trees, p.x), p.x / PX, p.y / PX, 0.9 + p.seed * 0.4, Math.random() * 6.28);
+    if (p.kind === 'tree' && p.palm && R.models.palms.length) {
+      placeModel(pick(R.models.palms, p.x), p.x / PX, p.y / PX, 1.15 + p.seed * 0.4, Math.random() * 6.28);
+    } else if (p.kind === 'tree') placeModel(pick(R.models.trees, p.x), p.x / PX, p.y / PX, 0.9 + p.seed * 0.4, Math.random() * 6.28);
     else if (p.kind === 'planter') placeModel(R.models.bushes[0], p.x / PX, p.y / PX, 0.8, Math.random() * 6.28);
     else placeModel(R.models.props[0], p.x / PX, p.y / PX, 1.0, Math.random() * 6.28);
   }
@@ -414,10 +416,10 @@ function buildCity(world) {
 
 // Which models a zone is built from, so the four places do not look alike.
 const ZONE3D = {
-  city: { towers: 6, models: () => R.models.buildings },
-  market: { towers: 0, models: () => R.models.shops },
-  housing: { towers: 0, models: () => R.models.houses },
-  village: { towers: 0, models: () => R.models.houses }
+  city: { towers: 6, maxH: 30, models: () => R.models.buildings },
+  market: { towers: 0, maxH: 15, models: () => R.models.shops },
+  housing: { towers: 0, maxH: 19, models: () => R.models.houses },
+  village: { towers: 0, maxH: 8, models: () => R.models.huts }
 };
 
 function buildStation(st) {
@@ -855,9 +857,11 @@ async function boot() {
     shops: ['city-kit-commercial__building-k', 'city-kit-commercial__building-l',
       'city-kit-commercial__building-m', 'city-kit-commercial__building-n',
       'city-kit-commercial__building-a'].map((n) => byName.get(n)).filter(Boolean),
-    houses: ['city-kit-commercial__low-detail-building-wide-a', 'city-kit-commercial__building-f',
-      'city-kit-commercial__building-g', 'city-kit-commercial__building-i',
-      'city-kit-commercial__building-j', 'city-kit-commercial__building-e'].map((n) => byName.get(n)).filter(Boolean),
+    houses: ['city-kit-commercial__building-f', 'city-kit-commercial__building-g',
+      'city-kit-commercial__building-i', 'city-kit-commercial__building-j',
+      'city-kit-commercial__building-e'].map((n) => byName.get(n)).filter(Boolean),
+    huts: ['city-kit-commercial__low-detail-building-wide-a', 'city-kit-commercial__building-a'].map((n) => byName.get(n)).filter(Boolean),
+    palms: ['nature-kit__tree_palmTall'].map((n) => byName.get(n)).filter(Boolean),
     cars: FILES.cars.map((n) => byName.get(n)).filter(Boolean),
     trees: FILES.trees.map((n) => byName.get(n)).filter(Boolean),
     bushes: FILES.bushes.map((n) => byName.get(n)).filter(Boolean),

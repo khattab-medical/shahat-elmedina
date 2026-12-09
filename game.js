@@ -425,7 +425,7 @@
     village: {
       id: 'village', name: 'القرية', desc: 'بره المدينة: تراب وبيوت وزرع',
       w: 2200, h: 1800, roadsX: [1100], roadsY: [880],
-      ground: '#c9b489', style: 'village', towers: 0,
+      ground: '#bfa273', style: 'village', towers: 0,
       peds: 16, cars: 3, coins: 12
     }
   };
@@ -558,11 +558,13 @@
         }
 
         // courtyards: trees and planters between the buildings
-        const yard = style === 'village' ? 7 : style === 'housing' ? 4 : 3;
+        const yard = style === 'village' ? 8 : style === 'housing' ? 4 : 3;
         for (let i = 0; i < yard; i++) {
+          const isTree = Math.random() < (style === 'village' ? 0.8 : 0.6);
           world.props.push({
             x: rnd(x0, x1), y: rnd(y0, y1),
-            kind: Math.random() < (style === 'village' ? 0.8 : 0.6) ? 'tree' : 'planter', seed: Math.random()
+            kind: isTree ? 'tree' : 'planter', seed: Math.random(),
+            palm: style === 'village' && isTree
           });
         }
       });
@@ -635,7 +637,10 @@
     // street props: trees, planters, bins along the sidewalks
     const addProp = (x, y) => {
       const k = Math.random();
-      world.props.push({ x: x, y: y, kind: k < 0.45 ? 'tree' : k < 0.75 ? 'planter' : 'bin', seed: Math.random() });
+      world.props.push({
+        x: x, y: y, kind: k < 0.45 ? 'tree' : k < 0.75 ? 'planter' : 'bin',
+        seed: Math.random(), palm: style === 'village' && k < 0.45
+      });
     };
     for (const x of ROADS_X) for (let y = 190; y < WORLD.h; y += 250) {
       addProp(x + (Math.random() < 0.5 ? -1 : 1) * (ROAD_HALF + 32), y + rnd(-50, 50));
