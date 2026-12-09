@@ -35,3 +35,15 @@ step and no CDN dependency.
 
 `index.html`, `style.css`, `game.js`, `net.js`, `renderer3d.js` — original work
 for this project.
+
+## Sound
+
+No third-party audio files are shipped. Every sound in the game is generated in
+the browser with the Web Audio API at run time (one shared noise buffer, filtered
+and shaped for the street bed, footsteps, tyres, engines, horns and the event
+chimes). The music bed is a slow four-chord pad built from triangle oscillators.
+
+Why: it keeps the download at zero extra kilobytes on a phone, and there is no
+sample licence to track. If real recordings are added later (CC0 packs such as
+Kenney's audio sets, or CC0 files from Freesound), record the pack name, author,
+licence and source URL here before shipping them.
