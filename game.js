@@ -323,7 +323,7 @@
       y: vertical ? rnd(0, WORLD.h) : lane,
       speed: rnd(170, 235), v: 0,
       color: pick(['#e05a4f', '#3f7fd6', '#f0a92c', '#43a86a', '#8a63c9', '#e8e8ee', '#2b3444']),
-      kind: 'car', cool: 0, hitCool: 0, bumpCool: 0
+      kind: 'car', cool: 0, hitCool: 0, bumpCool: 0, turn: null, lastJunction: null
     };
     return car;
   }
@@ -966,6 +966,35 @@
     }
   }
 
+  // A car taking a corner: a quarter circle of radius 42 onto the crossing lane.
+  function startTurn(c, junction) {
+    const r = 42;
+    const nd = Math.random() < 0.5 ? 1 : -1;
+    const d = c.dir;
+    let t;
+    if (c.axis === 'v') {
+      const sx = c.center, sy = junction - d * r;
+      const cx = c.center + nd * r, cy = junction - d * r;
+      const a0 = Math.atan2(sy - cy, sx - cx);
+      let a1 = Math.atan2(junction - cy, c.center + nd * r - cx);
+      c.x = sx; c.y = sy;
+      t = { a0, a1, cx, cy, r, nAxis: 'h', nCenter: junction, nDir: nd, nLane: junction + nd * r };
+    } else {
+      const sx = junction - d * r, sy = c.center;
+      const cx = junction - d * r, cy = c.center + nd * r;
+      const a0 = Math.atan2(sy - cy, sx - cx);
+      let a1 = Math.atan2(c.center + nd * r - cy, junction - cx);
+      c.x = sx; c.y = sy;
+      t = { a0, a1, cx, cy, r, nAxis: 'v', nCenter: junction, nDir: nd, nLane: junction + nd * r };
+    }
+    let diff = t.a1 - t.a0;
+    while (diff > Math.PI) { t.a1 -= Math.PI * 2; diff = t.a1 - t.a0; }
+    while (diff < -Math.PI) { t.a1 += Math.PI * 2; diff = t.a1 - t.a0; }
+    t.t = 0;
+    t.dur = 0.6;
+    c.turn = t;
+  }
+
   function updateCars(dt) {
     const L = lightState();
     for (const c of world.cars) {
@@ -986,6 +1015,31 @@
         if (d > 0 && d < 120) want = Math.min(want, Math.max(0, (d - 60) * 3));
       }
       if (c.bumpCool > 0) c.bumpCool -= dt;
+
+      if (c.turn) {
+        c.turn.t += dt / c.turn.dur;
+        const t = Math.min(1, c.turn.t);
+        const a = c.turn.a0 + (c.turn.a1 - c.turn.a0) * t;
+        c.x = c.turn.cx + Math.cos(a) * c.turn.r;
+        c.y = c.turn.cy + Math.sin(a) * c.turn.r;
+        c.v = Math.min(c.v, 110);
+        if (t >= 1) {
+          c.axis = c.turn.nAxis; c.center = c.turn.nCenter; c.dir = c.turn.nDir; c.lane = c.turn.nLane;
+          c.turn = null;
+        }
+      } else {
+      // pick a junction to turn at, once per junction
+      if (c.v > 30) {
+        for (const s of stops) {
+          const dj = (s - pos) * c.dir;
+          if (dj > 0 && dj < 58 && c.lastJunction !== s) {
+            c.lastJunction = s;
+            if (Math.random() < 0.45) startTurn(c, s);
+            break;
+          }
+          if (dj < -30 && c.lastJunction === s) c.lastJunction = null;
+        }
+      }
       c.v = lerp(c.v, want, Math.min(1, dt * 4.5));
       if (c.axis === 'v') {
         c.y += c.dir * c.v * dt;
@@ -995,6 +1049,7 @@
         c.x += c.dir * c.v * dt;
         if (c.dir > 0 && c.x > WORLD.w + 240) { c.x = -240; c.cool = 0; }
         if (c.dir < 0 && c.x < -240) { c.x = WORLD.w + 240; c.cool = 0; }
+      }
       }
       // a car that reaches the player knocks them down (swept, so a fast car cannot skip over them)
       if (c.v > 40 && player.invuln <= 0 && player.knockedT <= 0 && !player.dead) {
