@@ -1152,8 +1152,95 @@
     toast('وصلتك ' + g.name + ' من ' + (msg.fromName || 'لاعب'), 'good');
     spawnParts(player.x, player.y - 18, '#ff8fb1', 16);
     pushFloat(player.x, player.y - 34, g.name, '#ff8fb1');
+    npcReact('react');
     Sfx.gift();
     saveGame();
+  }
+
+  /* ---------------------------- speech bubbles -----------------------
+     Street life talks now and then: a character near the player says one
+     short line in a bubble, then it goes away. Never two at once, never
+     constant, and it follows the sound toggle. */
+  const BUBBLE_LINES = {
+    greet: ['صباح الخير', 'إزيك يا باشا', 'عامل إيه؟', 'الدنيا حر النهاردة', 'ربنا يسهّل'],
+    street: ['عندك حق والله', 'الله يكرمك', 'تفاح يا تفاح', 'بصل وطماطم', 'آخر الأخبار', 'الطريق مقفول', 'معلش يا باشا'],
+    ask: ['ممكن جنيه؟', 'حاجة لله يا باشا', 'ربنا يفتحها عليك', 'معلش على الإزعاج'],
+    react: ['ربنا يكرمك', 'تسلم إيدك', 'خد بالك من العربيات', 'الله ينوّر'],
+    watch: ['أهلاً بيك يا صاحبي', 'خد مكانك', 'الدنيا حلوة النهاردة']
+  };
+  let arVoice = null, arVoiceTried = false;
+  function arabicVoice() {
+    if (arVoiceTried) return arVoice;
+    arVoiceTried = true;
+    try {
+      const list = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
+      arVoice = (list || []).filter((v) => /^ar/i.test(v.lang))[0] || null;
+    } catch (e) { arVoice = null; }
+    return arVoice;
+  }
+  function speakLine(text) {
+    if (!S.soundOn || !window.speechSynthesis) return;
+    const v = arabicVoice();
+    if (!v) return;                       // no Arabic voice on this device: stay quiet
+    try {
+      const u = new SpeechSynthesisUtterance(text);
+      u.voice = v; u.lang = v.lang; u.rate = 0.95; u.pitch = 1.04; u.volume = 0.65;
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+  function sayOn(p, kind) {
+    if (!p || p.bubble) return false;
+    const pool = BUBBLE_LINES[kind] || BUBBLE_LINES.street;
+    p.bubble = { text: pick(pool), t: rnd(2.8, 3.8) };
+    if (Math.random() < 0.4) speakLine(p.bubble.text);
+    return true;
+  }
+  // somebody near the player reacts (a gift, a crash, a meet-up)
+  function npcReact(kind, nearX, nearY) {
+    const x = nearX == null ? player.x : nearX, y = nearY == null ? player.y : nearY;
+    let best = null, bd = 1e9;
+    for (const p of world.peds) {
+      if (p.bubble) continue;
+      const d = hyp(p.x - x, p.y - y);
+      if (d < 230 && d < bd) { bd = d; best = p; }
+    }
+    if (best) sayOn(best, kind || 'react');
+  }
+  function bubbleTick(dt) {
+    world.bubbleCool = Math.max(0, (world.bubbleCool || 0) - dt);
+    for (const p of world.peds) {
+      if (!p.bubble) continue;
+      p.bubble.t -= dt;
+      if (p.bubble.t <= 0) p.bubble = null;
+    }
+    if (world.bubbleCool > 0) return;
+    const near = [];
+    for (const p of world.peds) {
+      if (p.bubble || p.quest) continue;
+      const d = hyp(p.x - player.x, p.y - player.y);
+      if (d < 250 && inView(p.x, p.y, 110)) near.push(p);
+    }
+    if (!near.length) return;
+    const p = pick(near);
+    const kind = p.beggar ? 'ask' : (Math.random() < 0.4 ? 'greet' : 'street');
+    if (sayOn(p, kind)) world.bubbleCool = rnd(2.4, 5.5);
+  }
+  function drawBubble(ctx, x, y, text, t) {
+    const fs = 12, pad = 7;
+    ctx.font = 'bold ' + fs + 'px Tahoma, sans-serif';
+    const tw = ctx.measureText(text).width;
+    const w = Math.min(190, tw + pad * 2), h = fs + 12;
+    const bx = x - w / 2, by = y - 80 - h;
+    ctx.globalAlpha = Math.min(1, t / 0.35);
+    ctx.fillStyle = 'rgba(255,255,255,.96)';
+    rr(ctx, bx, by, w, h, 8); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(x - 5, by + h - 1); ctx.lineTo(x + 5, by + h - 1); ctx.lineTo(x, by + h + 7);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#1c2430';
+    ctx.textAlign = 'center';
+    ctx.fillText(text, x, by + h / 2 + 4);
+    ctx.globalAlpha = 1;
   }
 
   /* ------------------------------ player ----------------------------- */
@@ -2451,6 +2538,7 @@
           skin: p.skin, cloth: p.cloth, face: p.dir, walkT: p.walkT, moving: p.wait <= 0,
           hat: p.hat, bag: p.bag, scale: 0.92
         });
+        if (p.bubble) drawBubble(ctx, p.x, p.y, p.bubble.text, p.bubble.t);
         if (p.quest) {
           ctx.textAlign = 'center';
           ctx.fillStyle = '#ffd75e';
@@ -2976,6 +3064,7 @@
     const dt = Math.min(0.05, raw > 0 ? raw : 0.016);
     world.lightT += dt;
     world.lightPhase = lightState();
+    if (running && !paused) bubbleTick(dt);
     if (running && !paused) {
       if (window.Net && window.Net.status === 'online') {
         const here = window.Net.countHere();
@@ -3141,6 +3230,8 @@
     xp: (n) => { addXp(n); },
     coinsNear: () => { for (const c of world.coins) { player.x = c.x; player.y = c.y; } },
     net: () => (window.Net ? { status: window.Net.status, id: window.Net.id, room: window.Net.room, zone: window.Net.zone, players: Array.from(window.Net.players.values()).map((p) => ({ id: p.id, name: p.name, zone: p.zone || 'center', x: Math.round(p.x), y: Math.round(p.y) })) } : null),
+    bubbles: () => world.peds.filter((p) => p.bubble).map((p) => ({ text: p.bubble.text, t: Math.round(p.bubble.t * 10) / 10 })),
+    say: (kind) => { npcReact(kind || 'react'); return (world.peds.filter((p) => p.bubble)[0] || {}).bubble || null; },
     zone: () => ({ id: ZONE.id, name: ZONE.name, style: ZONE.style, w: WORLD.w, h: WORLD.h, roadsX: ROADS_X, roadsY: ROADS_Y, spawn: world.spawn, station: world.station, buildings: world.buildings.length, peds: world.peds.length, cars: world.cars.length, coins: world.coins.length, questGiver: !!world.questGiver }),
     zones: () => ZONE_ORDER.map((id) => ({ id: id, name: ZONES[id].name })),
     daily: () => (S.daily ? { day: S.daily.day, bonus: S.daily.bonus, goals: S.daily.goals.map((g) => ({ text: g.text, k: g.k, n: g.n, done: g.done, prog: dailyProgress(g) })) } : null),
