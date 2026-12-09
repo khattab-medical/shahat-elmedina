@@ -923,8 +923,11 @@ function updateBubbles(world) {
     if (bubbleVec.z > 1) { el.style.opacity = 0; continue; }
     const w = R.renderer.domElement.clientWidth || window.innerWidth;
     const h = R.renderer.domElement.clientHeight || window.innerHeight;
-    const sx = (bubbleVec.x * 0.5 + 0.5) * w;
+    let sx = (bubbleVec.x * 0.5 + 0.5) * w;
     const sy = (-bubbleVec.y * 0.5 + 0.5) * h;
+    // keep the bubble on screen even when the speaker is at the edge
+    const bw = el.offsetWidth || 120;
+    sx = Math.max(bw / 2 + 6, Math.min(w - bw / 2 - 6, sx));
     el.style.transform = 'translate(-50%,-100%) translate(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px)';
     el.style.opacity = Math.min(1, p.bubble.t / 0.35).toFixed(2);
   }
