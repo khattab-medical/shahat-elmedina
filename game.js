@@ -1857,6 +1857,27 @@
     }
     return false;
   }
+  // A light pass so the street actually has conversations: now and then two
+  // people standing near each other turn and talk.
+  function streetChatTick(dt) {
+    if (Math.random() > dt * 0.9) return;
+    const waiting = [];
+    for (const q of world.peds) {
+      if (q.wait > 0 && q.chatWith == null && q.chatCool <= 0 && !q.sit && !q.path) waiting.push(q);
+    }
+    for (let i = 0; i < waiting.length; i++) {
+      for (let j = i + 1; j < waiting.length; j++) {
+        const a = waiting[i], b = waiting[j];
+        if (hyp(a.x - b.x, a.y - b.y) > 70) continue;
+        const dur = rnd(4, 7.5);
+        a.chatWith = world.peds.indexOf(b); b.chatWith = world.peds.indexOf(a);
+        a.wait = dur; b.wait = dur;
+        a.chatCool = rnd(16, 30); b.chatCool = rnd(16, 30);
+        if (Math.random() < 0.6) sayOn(a, Math.random() < 0.5 ? 'greet' : 'street');
+        return;
+      }
+    }
+  }
   function updatePeds(dt) {
     for (const p of world.peds) {
       if (p.cool > 0) p.cool -= dt;
@@ -1909,6 +1930,7 @@
       else { p.y = p.line.at + Math.sin(p.along * 0.01) * 8; p.x = p.along; }
       p.walkT = (p.walkT || 0) + dt * 7;
     }
+    streetChatTick(dt);
   }
 
   // A car taking a corner: a quarter circle of radius 42 onto the crossing lane.
