@@ -1837,10 +1837,31 @@
     return true;
   }
 
+  // Two people who stop at the same spot turn to each other and talk for a
+  // few seconds, then go their own way. Idea taken from IsoCity's pedestrian
+  // "socializing" state (MIT, github.com/amilich/isometric-city).
+  function tryChat(p) {
+    if (p.chatCool > 0 || p.chatWith != null || p.sit) return false;
+    const me = world.peds.indexOf(p);
+    for (let j = 0; j < world.peds.length; j++) {
+      const q = world.peds[j];
+      if (q === p || q.chatWith != null || q.chatCool > 0 || q.path || q.sit) continue;
+      if (!(q.wait > 0)) continue;
+      if (hyp(q.x - p.x, q.y - p.y) > 48) continue;
+      const dur = rnd(4, 7.5);
+      p.chatWith = j; q.chatWith = me;
+      p.wait = dur; q.wait = dur;
+      p.chatCool = rnd(16, 30); q.chatCool = rnd(16, 30);
+      if (Math.random() < 0.6) sayOn(p, Math.random() < 0.5 ? 'greet' : 'street');
+      return true;
+    }
+    return false;
+  }
   function updatePeds(dt) {
     for (const p of world.peds) {
       if (p.cool > 0) p.cool -= dt;
       if (p.crossCool > 0) p.crossCool -= dt;
+      if (p.chatCool > 0) p.chatCool -= dt;
       if (p.path) {
         const t = p.path[0];
         const dx = t.x - p.x, dy = t.y - p.y, d = Math.hypot(dx, dy);
@@ -1861,8 +1882,23 @@
         p.walkT = (p.walkT || 0) + dt * 7;
         continue;
       }
-      if (p.wait > 0) { p.wait -= dt; continue; }
-      if (Math.random() < dt * 0.06) { p.wait = rnd(0.6, 2.2); continue; }
+      if (p.wait > 0) {
+        if (p.chatWith != null) {
+          const q = world.peds[p.chatWith];
+          if (q && q.wait > 0) {
+            const dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy) || 1;
+            p.mvx = dx / d; p.mvy = dy / d;     // face the person they are talking to
+          } else p.chatWith = null;
+        }
+        p.wait -= dt;
+        if (p.wait <= 0) p.chatWith = null;
+        continue;
+      }
+      if (Math.random() < dt * 0.06) {
+        if (Math.random() < 0.3) tryChat(p);
+        if (p.wait > 0) continue;
+        p.wait = rnd(0.6, 2.2); continue;
+      }
       if (p.speed > 0 && p.crossCool <= 0 && planCrossing(p)) continue;
       p.mvx = p.line.axis === 'v' ? 0 : p.dir;
       p.mvy = p.line.axis === 'v' ? p.dir : 0;
@@ -3242,6 +3278,7 @@
     coinsNear: () => { for (const c of world.coins) { player.x = c.x; player.y = c.y; } },
     net: () => (window.Net ? { status: window.Net.status, id: window.Net.id, room: window.Net.room, zone: window.Net.zone, players: Array.from(window.Net.players.values()).map((p) => ({ id: p.id, name: p.name, zone: p.zone || 'center', x: Math.round(p.x), y: Math.round(p.y) })) } : null),
     bubbles: () => world.peds.filter((p) => p.bubble).map((p) => ({ text: p.bubble.text, t: Math.round(p.bubble.t * 10) / 10 })),
+    chats: () => world.peds.filter((p) => p.chatWith != null).length,
     say: (kind) => { npcReact(kind || 'react'); return (world.peds.filter((p) => p.bubble)[0] || {}).bubble || null; },
     zone: () => ({ id: ZONE.id, name: ZONE.name, style: ZONE.style, w: WORLD.w, h: WORLD.h, roadsX: ROADS_X, roadsY: ROADS_Y, spawn: world.spawn, station: world.station, buildings: world.buildings.length, peds: world.peds.length, cars: world.cars.length, coins: world.coins.length, questGiver: !!world.questGiver }),
     zones: () => ZONE_ORDER.map((id) => ({ id: id, name: ZONES[id].name })),
