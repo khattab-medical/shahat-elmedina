@@ -1188,8 +1188,12 @@
       window.speechSynthesis.speak(u);
     } catch (e) {}
   }
+  function anyBubble() {
+    for (const q of world.peds) if (q.bubble) return true;
+    return false;
+  }
   function sayOn(p, kind) {
-    if (!p || p.bubble) return false;
+    if (!p || p.bubble || anyBubble()) return false;   // one voice at a time, so bubbles never stack
     const pool = BUBBLE_LINES[kind] || BUBBLE_LINES.street;
     p.bubble = { text: pick(pool), t: rnd(2.8, 3.8) };
     if (Math.random() < 0.4) speakLine(p.bubble.text);
@@ -1213,7 +1217,7 @@
       p.bubble.t -= dt;
       if (p.bubble.t <= 0) p.bubble = null;
     }
-    if (world.bubbleCool > 0) return;
+    if (world.bubbleCool > 0 || anyBubble()) return;
     const near = [];
     for (const p of world.peds) {
       if (p.bubble || p.quest) continue;
