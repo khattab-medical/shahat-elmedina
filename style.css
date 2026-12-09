@@ -321,3 +321,30 @@ body.watching .hud-missions { display: none; }
   .pill.net b{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   .lvl{min-width:64px}
 }
+
+/* ---------- voice (push to talk) ---------- */
+.ptt-bar{position:absolute;right:18px;bottom:calc(186px + var(--safe-b));z-index:7;display:none;
+  align-items:center;gap:6px}
+.ptt-bar.on{display:flex}
+.ptt{display:flex;align-items:center;gap:8px;min-height:52px;padding:0 16px;border-radius:26px;
+  border:1px solid rgba(120,200,255,.45);background:rgba(12,22,36,.92);color:#dcecff;
+  font-family:inherit;font-weight:800;font-size:14px;touch-action:none;user-select:none;
+  -webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.ptt .ic{width:19px;height:19px}
+.ptt.live{background:linear-gradient(180deg,#37d67a,#1fa85c);color:#05230f;border-color:transparent;
+  box-shadow:0 8px 22px rgba(55,214,122,.35)}
+.ptt-x{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);
+  background:rgba(12,22,36,.92);color:#ffb3b6;font-size:15px;font-family:inherit;cursor:pointer}
+body.voice-on .act.beg{opacity:.92}
+.vp-note{font-size:12.5px;color:var(--dim);line-height:1.75;margin:8px 0;text-align:right}
+.vp-note.bad{color:#ffb3b6}
+.vp-row{display:flex;align-items:center;gap:6px;padding:8px;border-radius:12px;background:#0f1a28;
+  border:1px solid var(--line)}
+.vp-name{flex:1;min-width:0;font-weight:800;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vp-btn{min-height:34px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:#16232f;
+  color:#dcecff;font-family:inherit;font-weight:700;font-size:12.5px;cursor:pointer}
+.vp-btn.warn{border-color:rgba(255,90,95,.45);color:#ffb3b6}
+@media (max-width:380px){
+  .ptt-bar{bottom:calc(180px + var(--safe-b));right:12px}
+  .ptt{min-height:48px;padding:0 12px;font-size:13px}
+}

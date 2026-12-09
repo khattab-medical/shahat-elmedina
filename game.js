@@ -2960,6 +2960,7 @@
       if (id === 'modal-watch') renderWatchList();
       if (id === 'modal-travel') renderTravelList();
       if (id === 'modal-ach') renderAch();
+      if (id === 'modal-voice' && window.Voice) window.Voice.renderPanel();
       m.classList.add('open');
       paused = id === 'modal-pause';
     } else {
@@ -3019,6 +3020,8 @@
   $('btn-watch').onclick = () => toggleModal('modal-watch');
   $('btn-watch-stop').onclick = () => stopWatch();
   $('btn-pause').onclick = () => toggleModal('modal-pause');
+  const vpBtn = $('btn-pause-voice');
+  if (vpBtn) vpBtn.onclick = () => toggleModal('modal-voice');
   const groupBtn = $('group-sit');
   if (groupBtn) groupBtn.onclick = () => openGroup(updateGroupPanel.g || nearestGroup(115));
   const travelOpenBtn = $('travel-open');

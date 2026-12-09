@@ -11,9 +11,9 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=q6">
+<link rel="stylesheet" href="style.css?v=q7">
 <script>
-  window.__BUILD = 'bc-2026-12-09-q6';
+  window.__BUILD = 'bc-2026-12-09-q7';
   (function () {
     function glInfo() {
       try {
@@ -64,7 +64,8 @@
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 4.8 19 12 8 19.2z" fill="currentColor" stroke="none"/></symbol>
   <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5h3L12 5v14l-5-4.5H4z"/><path d="M16 8.6a4.8 4.8 0 0 1 0 6.8"/><path d="M18.6 6a8.4 8.4 0 0 1 0 12"/></symbol>
   <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5h3L12 5v14l-5-4.5H4z"/><path d="M16.5 9.5l4 5M20.5 9.5l-4 5"/></symbol>
-  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4L17 7M7 17l-1.6 1.6"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="2.6" width="6" height="11" rx="3"/><path d="M5.6 11.4a6.4 6.4 0 0 0 12.8 0"/><path d="M12 17.8V21"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4L17 7M7 17l-1.6 1.6"/></symbol>
   <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.6A8.6 8.6 0 0 1 9.4 4 8.6 8.6 0 1 0 20 14.6z"/></symbol>
   <symbol id="i-city" viewBox="0 0 24 24"><path d="M3 21V9l5-2v14"/><path d="M8 21V4l6 2.4V21"/><path d="M14 21V11l7 2.2V21"/><path d="M2 21h20"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
@@ -201,6 +202,11 @@
       <button class="act small" id="btn-pause" aria-label="وقفة"><svg class="ic"><use href="#i-pause"/></svg></button>
     </div>
 
+    <div class="ptt-bar" id="ptt-bar">
+      <button class="ptt" id="ptt-btn" type="button"><svg class="ic"><use href="#i-mic"/></svg><span id="ptt-label">اضغط واتكلم</span></button>
+      <button class="ptt-x" id="ptt-leave" type="button" aria-label="اقفل الصوت">✕</button>
+    </div>
+
     <div class="watch-banner" id="watch-banner">
       <svg class="ic"><use href="#i-eye"/></svg>
       <span>بتتفرج على <b id="watch-name">—</b></span>
@@ -291,6 +297,13 @@
       </div>
     </div>
 
+    <div class="modal" id="modal-voice">
+      <div class="modal-card">
+        <div class="modal-head"><h3><svg class="ic"><use href="#i-mic"/></svg> الصوت في الروم</h3><button class="x" data-close="modal-voice">✕</button></div>
+        <div id="voice-body"></div>
+      </div>
+    </div>
+
     <div class="toast-wrap" id="toasts"></div>
 
     <!-- modals -->
@@ -315,6 +328,7 @@
         <div class="btns">
           <button class="btn primary" data-close="modal-pause"><svg class="ic"><use href="#i-play"/></svg> رجوع للعب</button>
           <button class="btn" id="btn-pause-sound"><svg class="ic"><use href="#i-sound"/></svg> الصوت</button>
+          <button class="btn" id="btn-pause-voice"><svg class="ic"><use href="#i-mic"/></svg> الصوت في الروم</button>
           <button class="btn" id="btn-pause-ach"><svg class="ic"><use href="#i-target"/></svg> الإنجازات</button>
           <button class="btn" id="btn-pause-how"><svg class="ic"><use href="#i-help"/></svg> التحكم</button>
           <button class="btn danger" id="btn-pause-menu"><svg class="ic"><use href="#i-home"/></svg> القائمة الرئيسية</button>
@@ -324,12 +338,13 @@
   </section>
 
 </div>
-<script src="vendor/mqtt.min.js?v=q6"></script>
-<script src="net.js?v=q6"></script>
-<script src="game.js?v=q6"></script>
+<script src="vendor/mqtt.min.js?v=q7"></script>
+<script src="net.js?v=q7"></script>
+<script src="voice.js?v=q7"></script>
+<script src="game.js?v=q7"></script>
 <script type="importmap">
 {"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/"}}
 </script>
-<script type="module" src="renderer3d.js?v=q6"></script>
+<script type="module" src="renderer3d.js?v=q7"></script>
 </body>
 </html>
