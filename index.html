@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="style.css">
 <script>
-  window.__BUILD = 'bc-2026-12-09-r2';
+  window.__BUILD = 'bc-2026-12-09-b1';
   (function () {
     function glInfo() {
       try {
@@ -239,6 +239,22 @@
         <div class="modal-head"><h3>المواصلات</h3><button class="x" data-close="modal-travel">✕</button></div>
         <div class="shop-coins">من <b id="travel-from">—</b> — اختار تروح فين</div>
         <div class="travel-list" id="travel-list"></div>
+      </div>
+    </div>
+
+    <div class="hosp-panel grp" id="group-panel">
+      <div class="hp-title">تحت الكوبري</div>
+      <div class="hp-sub">قاعدين مع بعض: <b id="group-panel-name">—</b></div>
+      <button class="btn primary small" id="group-sit">اقعد معاهم</button>
+    </div>
+
+    <div class="modal" id="modal-group">
+      <div class="modal-card">
+        <div class="modal-head"><h3 id="group-name">—</h3><button class="x" data-close="modal-group">✕</button></div>
+        <p class="hosp-text small" id="group-story">—</p>
+        <p class="hosp-text" id="group-line">—</p>
+        <p class="hosp-text small" id="group-hint">—</p>
+        <button class="btn primary" data-close="modal-group">قعدت شوية</button>
       </div>
     </div>
 

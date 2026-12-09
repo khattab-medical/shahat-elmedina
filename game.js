@@ -625,6 +625,60 @@
       };
     }
 
+    // the bridge: the road runs under a wide deck, and the shade under it is
+    // where people sit together. It is the meeting point of the city zone.
+    world.bridge = null;
+    world.groups = [];
+    if (style === 'city') {
+      const bx = ROADS_X[0], by = (ROADS_Y[0] + ROADS_Y[1]) / 2;
+      world.bridge = { x: bx, y: by, halfW: 235, halfD: 96, deckY: 10 };
+      const GROUPS = [
+        {
+          id: 'g0', name: 'عيال الكوبري', side: 1, dy: -46,
+          story: 'قاعدين هنا من الصبح، عارفين كل حاجة عن الشارع',
+          lines: ['اقعد يا بطل، الحتة دي بتاعتنا', 'الدنيا تحت الكوبري بتبقى هادية بعد المغرب'],
+          hint: 'أحسن حتة تطلب فيها: جنب الفرن بعد المغرب، الناس بترجع بالعيش',
+          skin: 0, cloth: ['#3f7fd6', '#43a86a', '#8a63c9']
+        },
+        {
+          id: 'g1', name: 'أم صابر وبنتها', side: -1, dy: -40,
+          story: 'بتبيع مناديل، وبنتها بتقعد معاها على الرصيف',
+          lines: ['اتفضل، خد منديل ببلاش', 'ربنا يكرمك، القعدة هنا أحن من أي حتة'],
+          hint: 'المستشفى جنبها ناس كتير، بس خد بالك من العربيات عند الإشارة',
+          skin: 2, cloth: ['#e07fa6', '#c9552f', '#f0a92c']
+        },
+        {
+          id: 'g2', name: 'عم رجب', side: 1, dy: 44,
+          story: 'كان سواق ميكروباص، بيقعد هنا يسلّم على أصحابه',
+          lines: ['أنا عارف كل شوارع المدينة من ورا', 'لو تايه، أنا أدلك'],
+          hint: 'الباص اللي عند المحطة بيوصل السوق بسرعة، اركبه وارجع قبل ما الدنيا تظلم',
+          skin: 1, cloth: ['#2b3444', '#8a5a2b', '#38a3a5']
+        }
+      ];
+      const NAMES = ['حسن', 'سيد', 'كريمة', 'محمود', 'نادية', 'عبده', 'سمية', 'رجب', 'فاطمة'];
+      GROUPS.forEach((cfg, gi) => {
+        const gx = bx + cfg.side * (ROAD_HALF + 26);
+        const grp = { id: cfg.id, name: cfg.name, story: cfg.story, lines: cfg.lines, hint: cfg.hint,
+          x: gx, y: by + cfg.dy, w: 150, h: 110, members: [] };
+        for (let i = 0; i < 3; i++) {
+          const px = gx + (cfg.side > 0 ? 1 : -1) * (i * 30 - 26);
+          const py = grp.y + (i === 1 ? 26 : 0);
+          const p = {
+            line: { axis: 'h', at: py, from: px, to: px }, along: px, dir: 1,
+            speed: 0, x: px, y: py, cool: 0, wait: 1e9, mood: Math.random(),
+            skin: THEME.skin[(cfg.skin + i) % THEME.skin.length],
+            cloth: cfg.cloth[i % cfg.cloth.length],
+            hat: i === 2, bag: false, phase: rnd(0, TAU), walkT: 0, kind: 'ped',
+            generous: 0.9, path: null, onRoad: false, crossRoad: 0, crossCool: 99,
+            mvx: 0, mvy: 0, sit: true, name: NAMES[(gi * 3 + i) % NAMES.length]
+          };
+          world.peds.push(p);
+          grp.members.push(p);
+        }
+        world.groups.push(grp);
+      });
+    }
+
     // the bus stop: where you catch the bus to another zone. It sits on the
     // pavement, never in the middle of a road, whatever the zone's grid is.
     const clearY = (y) => ROADS_Y.every((ry) => Math.abs(y - ry) > ROAD_HALF + WALK_BAND + 26);
@@ -776,6 +830,43 @@
     toast('وصلت ' + ZONE.name + ' — ' + ZONE.desc, 'good');
     updateHud();
     paintZoneBadge();
+    saveGame();
+  }
+
+  /* ---------------------------- under the bridge ---------------------- */
+  function nearestGroup(range) {
+    if (!world.groups) return null;
+    let best = null, bd = range || 115;
+    for (const g of world.groups) {
+      const d = hyp(g.x - player.x, g.y - player.y);
+      if (d < bd) { bd = d; best = g; }
+    }
+    return best;
+  }
+
+  function openGroup(g) {
+    if (!g) return;
+    const m = $('modal-group');
+    if (!m) return;
+    const nm = $('group-name');
+    const st = $('group-story');
+    const ln = $('group-line');
+    const hn = $('group-hint');
+    if (nm) nm.textContent = g.name;
+    if (st) st.textContent = g.story;
+    if (ln) ln.textContent = '«' + pick(g.lines) + '»';
+    if (hn) hn.textContent = 'بيدلوك: ' + g.hint;
+    if (!S.met) S.met = {};
+    const first = !S.met[g.id];
+    if (first) {
+      S.met[g.id] = true;
+      grantCoins(5);
+      Sfx.good();
+      toast('قعدت مع ' + g.name + ' (+5 عملة)', 'good');
+    }
+    for (const other of document.querySelectorAll('.modal.open')) other.classList.remove('open');
+    m.classList.add('open');
+    paused = false;
     saveGame();
   }
 
@@ -1242,6 +1333,7 @@
     { id: 'lvl10', name: 'مستوى 10', desc: 'وصلت للمستوى العاشر', of: () => (S.level || 1) >= 10 },
     { id: 'missions3', name: 'شغل خلص', desc: 'خلصت 3 مهام لأبو خليل', of: () => Object.keys(S.missions || {}).length >= 3 },
     { id: 'gift1', name: 'وصلتك هدية', desc: 'لاعب بعتلك هدية', of: () => (S.stats.gifts || 0) >= 1 },
+    { id: 'bridge3', name: 'أهل الكوبري', desc: 'قعدت مع المجموعات التلاتة تحت الكوبري', of: () => Object.keys(S.met || {}).length >= 3 },
     { id: 'streak3', name: '3 أيام ورا بعض', desc: 'لعبت 3 أيام متتالية', of: () => ((S.streak && S.streak.days) || 0) >= 3 }
   ];
 
@@ -1600,6 +1692,9 @@
     player.rest = false;
     for (const b of world.benches) {
       if (hyp(b.x - player.x, b.y - player.y) < 46) { player.rest = true; break; }
+    }
+    if (!player.rest && world.groups) {
+      for (const g of world.groups) if (hyp(g.x - player.x, g.y - player.y) < 100) { player.rest = true; break; }
     }
     let regen = player.rest ? 24 : (player.moving ? 3.4 : 6.5);
     regen *= cls.regen;
@@ -2084,6 +2179,20 @@
     g.beginPath(); g.arc(t.x - t.r * 0.25, t.y - t.r * 0.7, t.r * 0.72, 0, TAU); g.fill();
   }
 
+  function drawBridge(g, b) {
+    g.save();
+    g.fillStyle = 'rgba(30,34,40,.28)';
+    g.fillRect(b.x - b.halfW, b.y - b.halfD, b.halfW * 2, b.halfD * 2);
+    g.strokeStyle = 'rgba(240,235,220,.5)';
+    g.lineWidth = 3;
+    g.strokeRect(b.x - b.halfW, b.y - b.halfD, b.halfW * 2, b.halfD * 2);
+    g.fillStyle = 'rgba(255,215,94,.75)';
+    g.font = 'bold 12px Tahoma, sans-serif';
+    g.textAlign = 'center';
+    g.fillText('تحت الكوبري', b.x, b.y - b.halfD - 8);
+    g.restore();
+  }
+
   function drawStation(g, st) {
     g.save();
     g.translate(st.x, st.y);
@@ -2322,6 +2431,7 @@
     for (const b of world.benches) if (inView(b.x, b.y, 80)) drawBench(ctx, b);
     for (const p of world.props) if (inView(p.x, p.y, 60)) drawProp(ctx, p);
     for (const d of (world.decor || [])) if (inView(d.x, d.y, 60)) drawDecor(ctx, d);
+    if (world.bridge) drawBridge(ctx, world.bridge);
     if (world.station && inView(world.station.x, world.station.y, 120)) drawStation(ctx, world.station);
 
     // depth-sorted actors
@@ -2528,6 +2638,18 @@
     return hyp(player.x - st.x, player.y - st.y) < 112;
   }
 
+  function updateGroupPanel() {
+    const panel = $('group-panel');
+    if (!panel) return;
+    const g = (player.dead || document.querySelector('.modal.open')) ? null : nearestGroup(115);
+    if (!!g !== panel.classList.contains('on')) panel.classList.toggle('on', !!g);
+    if (g) {
+      const nm = $('group-panel-name');
+      if (nm && nm.textContent !== g.name) nm.textContent = g.name;
+    }
+    updateGroupPanel.g = g;
+  }
+
   function updateStationPanel() {
     const panel = $('travel-panel');
     if (!panel) return;
@@ -2718,6 +2840,8 @@
   $('btn-watch').onclick = () => toggleModal('modal-watch');
   $('btn-watch-stop').onclick = () => stopWatch();
   $('btn-pause').onclick = () => toggleModal('modal-pause');
+  const groupBtn = $('group-sit');
+  if (groupBtn) groupBtn.onclick = () => openGroup(updateGroupPanel.g || nearestGroup(115));
   const travelOpenBtn = $('travel-open');
   if (travelOpenBtn) travelOpenBtn.onclick = () => toggleModal('modal-travel');
   const hospHealBtn = $('hosp-heal');
@@ -2860,6 +2984,7 @@
       updatePeds(dt);
       updateHospitalPanel();
       updateStationPanel();
+      updateGroupPanel();
       updateCoins(dt);
       updateFx(dt);
       Sfx.tick(dt, player);
@@ -3021,6 +3146,10 @@
     ach: () => ({ got: ACH.filter((a) => S.ach && S.ach[a.id]).map((a) => a.id), total: ACH.length }),
     rollDaily: () => { rollDaily(); return S.daily; },
     seen: () => Object.keys(S.seen || {}),
+    bridge: () => (world.bridge ? { x: world.bridge.x, y: world.bridge.y, groups: world.groups.map((g) => ({ id: g.id, name: g.name, x: Math.round(g.x), y: Math.round(g.y), members: g.members.length })) } : null),
+    nearGroup: () => { const g = nearestGroup(115); return g ? g.name : null; },
+    sitWith: (id) => { const g = (world.groups || []).filter((x) => x.id === id)[0] || nearestGroup(115); openGroup(g); return g ? g.name : null; },
+    met: () => Object.keys(S.met || {}),
     travel: (id) => { travelTo(id); return ZONE.id; },
     nearStation: () => nearStation(),
     stationOpen: () => { const p = document.getElementById('travel-panel'); return !!p && p.classList.contains('on'); },

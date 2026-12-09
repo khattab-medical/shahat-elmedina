@@ -208,6 +208,8 @@ body.mode3d #cv{display:none}
 .ach-name{font:700 13px/1.3 Tahoma,sans-serif;color:var(--txt)}
 .ach-desc{font:600 11px/1.4 Tahoma,sans-serif;color:var(--dim)}
 .hosp-panel.brk{bottom:150px;border-color:rgba(120,220,160,.45)}
+.hosp-panel.grp{bottom:200px;border-color:rgba(255,190,120,.45)}
+.hosp-panel.grp .hp-title{color:#ffe6c4}
 .hosp-panel.brk .hp-title{color:#d6ffe4}
 
 @media (max-width:420px){

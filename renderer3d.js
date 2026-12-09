@@ -307,6 +307,7 @@ function buildCity(world) {
   R.cityGroup = new THREE.Group();
   R.scene.add(R.cityGroup);
 
+  R.worldGroups = world.groups || [];
   const zc = ZONE3D[world.style] || ZONE3D.city;
   const normalModels = zc.models();
   let towerBudget = zc.towers;
@@ -410,6 +411,7 @@ function buildCity(world) {
     water.position.set(f.x / PX, 0.6, f.y / PX);
     R.cityGroup.add(water);
   }
+  if (world.bridge) buildBridge(world.bridge);
   if (world.station) buildStation(world.station);
   buildNightGlow(world);
 }
@@ -421,6 +423,39 @@ const ZONE3D = {
   housing: { towers: 0, maxH: 19, models: () => R.models.houses },
   village: { towers: 0, maxH: 8, models: () => R.models.huts }
 };
+
+// The underpass: a concrete deck over the road, with the shade under it left
+// open as a place to sit.
+function buildBridge(b) {
+  const g = new THREE.Group();
+  const concrete = new THREE.MeshLambertMaterial({ color: 0xb6b0a3 });
+  const dark = new THREE.MeshLambertMaterial({ color: 0x8d8879 });
+  const deck = new THREE.Mesh(new THREE.BoxGeometry((b.halfW * 2) / PX, 0.9, (b.halfD * 2) / PX), concrete);
+  deck.position.y = 5.6;
+  g.add(deck);
+  const rail = new THREE.Mesh(new THREE.BoxGeometry((b.halfW * 2) / PX, 0.7, 0.18), dark);
+  rail.position.set(0, 6.4, (b.halfD / PX) - 0.1);
+  g.add(rail);
+  const rail2 = rail.clone();
+  rail2.position.z = -(b.halfD / PX) + 0.1;
+  g.add(rail2);
+  for (const dx of [-1, 1]) for (const dz of [-1, 1]) {
+    const px = dx * ((b.halfW / PX) - 1.2), pz = dz * ((b.halfD / PX) - 1.0);
+    const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.62, 5.2, 8), dark);
+    pil.position.set(px, 2.6, pz);
+    g.add(pil);
+  }
+  g.position.set(b.x / PX, 0, b.y / PX);
+  R.cityGroup.add(g);
+  // a mat under each group, so the shade reads as somebody's spot
+  const rugMat = new THREE.MeshLambertMaterial({ color: 0x9a5f4a });
+  for (const grp of (R.worldGroups || [])) {
+    const rug = new THREE.Mesh(new THREE.PlaneGeometry((grp.w || 150) / PX, (grp.h || 110) / PX), rugMat);
+    rug.rotation.x = -Math.PI / 2;
+    rug.position.set(grp.x / PX, 0.03, grp.y / PX);
+    R.cityGroup.add(rug);
+  }
+}
 
 function buildStation(st) {
   const g = new THREE.Group();
@@ -609,9 +644,10 @@ function syncActors(dt, G) {
   for (const rec of R.peds3d.values()) {
     const ped = rec.ped;
     const x = ped.x / PX, z = ped.y / PX;
-    rec.ch.obj.position.set(x, 0, z);
+    rec.ch.obj.position.set(x, ped.sit ? -0.42 : 0, z);
     let yaw;
-    if (ped.mvx || ped.mvy) yaw = Math.atan2(ped.mvx, ped.mvy);
+    if (ped.sit) yaw = Math.atan2(R.camLook.x - x, R.camLook.z - z);
+    else if (ped.mvx || ped.mvy) yaw = Math.atan2(ped.mvx, ped.mvy);
     else if (ped.line.axis === 'v') yaw = ped.dir > 0 ? 0 : Math.PI;
     else yaw = ped.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
     rec.ch.obj.rotation.y = yaw;
