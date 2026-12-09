@@ -43,9 +43,10 @@
       this.onLeave = opts.onLeave || null;
       this.onGift = opts.onGift || null;
 
-      const url = new URL(location.href);
-      url.searchParams.set('room', this.room);
-      this.shareUrl = url.toString();
+      // The room link is shared outside the page (messaging, the Android app),
+      // so it must name the public site, not whatever address we happen to run on.
+      const shareBase = 'https://khattab-medical.github.io/shahat-elmedina/';
+      this.shareUrl = shareBase + (this.room && this.room !== 'city' ? '?room=' + encodeURIComponent(this.room) : '');
 
       this.setStatus('connecting');
       const self = this;

@@ -3210,8 +3210,11 @@
   }
 
   /* -------------------------------- share ----------------------------- */
+  // Share links always point at the public site, even inside the Android app,
+  // where the page itself lives on a device-local address.
+  const PUBLIC_BASE = 'https://khattab-medical.github.io/shahat-elmedina/';
   function shareGame() {
-    const url = (location.origin + location.pathname).replace(/index\.html$/, '');
+    const url = PUBLIC_BASE + (ROOM && ROOM !== 'city' ? '?room=' + encodeURIComponent(ROOM) : '');
     if (navigator.share) {
       navigator.share({ title: 'شحات المدينة', text: 'العب معايا في شحات المدينة', url: url }).catch(() => {});
       return;
