@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="style.css">
 <script>
-  window.__BUILD = 'bc-2026-12-09-z2';
+  window.__BUILD = 'bc-2026-12-09-r1';
   (function () {
     function glInfo() {
       try {
@@ -184,6 +184,7 @@
     <div class="hud-missions" id="hud-mission">
       <div class="hm-title">المهمة الحالية</div>
       <div class="hm-text" id="hud-mission-text">—</div>
+      <div class="hm-daily" id="hud-daily">—</div>
     </div>
 
     <canvas id="mini" class="minimap" width="120" height="96"></canvas>
@@ -241,6 +242,20 @@
       </div>
     </div>
 
+    <div class="hosp-panel brk" id="break-panel">
+      <div class="hp-title">خد بريك صغير</div>
+      <div class="hp-sub">قعدتك بقالها شوية — شرب مية وبص بعيد عن الشاشة دقيقة</div>
+      <button class="btn primary small" id="break-ok">تمام</button>
+    </div>
+
+    <div class="modal" id="modal-ach">
+      <div class="modal-card">
+        <div class="modal-head"><h3>الإنجازات</h3><button class="x" data-close="modal-ach">✕</button></div>
+        <div class="shop-coins">خلصت <b id="ach-count">0 / 0</b> · <span id="ach-streak">أيام ورا بعض: 0</span></div>
+        <div class="ach-list" id="ach-list"></div>
+      </div>
+    </div>
+
     <div class="modal" id="modal-quest">
       <div class="modal-card">
         <div class="modal-head"><h3>أبو خليل</h3><button class="x" data-close="modal-quest">✕</button></div>
@@ -283,6 +298,7 @@
         <div class="btns">
           <button class="btn primary" data-close="modal-pause"><svg class="ic"><use href="#i-play"/></svg> رجوع للعب</button>
           <button class="btn" id="btn-pause-sound"><svg class="ic"><use href="#i-sound"/></svg> الصوت</button>
+          <button class="btn" id="btn-pause-ach"><svg class="ic"><use href="#i-target"/></svg> الإنجازات</button>
           <button class="btn" id="btn-pause-how"><svg class="ic"><use href="#i-help"/></svg> التحكم</button>
           <button class="btn danger" id="btn-pause-menu"><svg class="ic"><use href="#i-home"/></svg> القائمة الرئيسية</button>
         </div>

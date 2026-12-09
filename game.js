@@ -33,7 +33,8 @@
   const fresh = () => ({
     name: '', cls: null, coins: 20, hearts: 3, maxHearts: 3, xp: 0, level: 1, energy: 100, maxEnergy: 100,
     inventory: [], missions: {}, stats: { collected: 0, begs: 0, carBegs: 0, bought: 0, earned: 0, hits: 0 },
-    day: 1, time: 0.34, soundOn: true, started: false, best: 0, zone: 'center'
+    day: 1, time: 0.34, soundOn: true, started: false, best: 0, zone: 'center',
+    daily: null, today: null, streak: { days: 0, last: '' }, ach: {}, seen: {}
   });
   let S = fresh();
 
@@ -758,6 +759,9 @@
     for (const m of document.querySelectorAll('.modal.open')) m.classList.remove('open');
     paused = false;
     applyZone(id);
+    if (!S.seen) S.seen = {};
+    S.seen[ZONE.id] = 1;
+    if (S.today) S.today.zones[ZONE.id] = 1;
     player.x = world.spawn.x;
     player.y = world.spawn.y;
     player.moving = false; player.walkT = 0;
@@ -912,7 +916,9 @@
     const box = $('watch-list');
     if (!box) return;
     box.innerHTML = '';
-    const rows = (window.Net && window.Net.players) ? Array.from(window.Net.players.values()) : [];
+    const rows = (window.Net && window.Net.players)
+      ? Array.from(window.Net.players.values()).sort((a, b) => (b.level || 1) - (a.level || 1))
+      : [];
     if (!rows.length) {
       const d = document.createElement('div');
       d.className = 'watch-row';
@@ -925,7 +931,8 @@
       row.className = 'watch-row';
       const nm = document.createElement('span');
       nm.className = 'nm';
-      nm.textContent = p.name || 'لاعب';
+      const top = rows[0] === p && rows.length > 1;
+      nm.textContent = (top ? '👑 ' : '') + (p.name || 'لاعب');
       const lv = document.createElement('span');
       lv.className = 'lv';
       const pz = ZONES[p.zone || 'center'] || ZONES.center;
@@ -1049,6 +1056,7 @@
     if (!S.gifts) S.gifts = {};
     S.gifts[g.id] = (S.gifts[g.id] || 0) + 1;
     S.stats.gifts = (S.stats.gifts || 0) + 1;
+    bumpToday('gifts');
     toast('وصلتك ' + g.name + ' من ' + (msg.fromName || 'لاعب'), 'good');
     spawnParts(player.x, player.y - 18, '#ff8fb1', 16);
     pushFloat(player.x, player.y - 34, g.name, '#ff8fb1');
@@ -1107,6 +1115,168 @@
     }
   }
 
+  /* ----------------------------- retention ---------------------------- */
+  // What brings someone back: a small set of goals for today, a streak that
+  // is a gift and never a punishment, achievements, and a break reminder.
+  // Nothing is ever taken away for missing a day, and nothing is random for
+  // money: the rewards are fixed and shown before you earn them.
+  function dayKey(d) {
+    const t = d || new Date();
+    return t.getFullYear() + '-' + (t.getMonth() + 1) + '-' + t.getDate();
+  }
+  function yesterdayKey() {
+    const t = new Date();
+    t.setDate(t.getDate() - 1);
+    return dayKey(t);
+  }
+  function dayNumber() {
+    const t = new Date();
+    const start = new Date(t.getFullYear(), 0, 0);
+    return Math.floor((t - start) / 86400000);
+  }
+
+  const DAILY_POOL = [
+    { k: 'coins', n: 25, text: 'اجمع 25 عملة' },
+    { k: 'begs', n: 5, text: 'اطلب من 5 ناس' },
+    { k: 'zones', n: 2, text: 'روح منطقتين مختلفتين' },
+    { k: 'coins', n: 50, text: 'اجمع 50 عملة' },
+    { k: 'begs', n: 8, text: 'اطلب من 8 ناس' },
+    { k: 'mission', n: 1, text: 'خلص مهمة من أبو خليل' },
+    { k: 'zones', n: 3, text: 'لف على 3 مناطق' },
+    { k: 'coins', n: 80, text: 'اجمع 80 عملة' }
+  ];
+  const DAILY_REWARD = 15;
+  const DAILY_BONUS = 30;
+
+  function emptyToday() {
+    return { coins: 0, begs: 0, mission: 0, gifts: 0, zones: {} };
+  }
+
+  // The day's three goals are picked from the date, so they are the same all
+  // day on every device and change tomorrow. No dice, no paid reroll.
+  function rollDaily() {
+    const key = dayKey();
+    if (S.daily && S.daily.day === key && S.daily.goals && S.daily.goals.length === 3) {
+      if (!S.today) S.today = emptyToday();
+      return;
+    }
+    const dn = dayNumber();
+    const goals = [];
+    for (let i = 0; i < 3; i++) {
+      const p = DAILY_POOL[(dn * 3 + i * 5) % DAILY_POOL.length];
+      if (!goals.some((q) => q.text === p.text)) goals.push({ k: p.k, n: p.n, text: p.text, done: false });
+    }
+    let extra = 0;
+    while (goals.length < 3) {
+      extra += 1;
+      const n = 6 + extra;
+      goals.push({ k: 'begs', n: n, text: 'اطلب من ' + n + ' ناس', done: false });
+    }
+    S.daily = { day: key, goals: goals, bonus: false };
+    S.today = emptyToday();
+    saveGame();
+  }
+
+  function dailyProgress(goal) {
+    const t = S.today || {};
+    if (goal.k === 'coins') return t.coins || 0;
+    if (goal.k === 'begs') return t.begs || 0;
+    if (goal.k === 'zones') return Object.keys(t.zones || {}).length;
+    if (goal.k === 'mission') return t.mission || 0;
+    return 0;
+  }
+
+  function nextDaily() {
+    if (!S.daily) return null;
+    for (const g of S.daily.goals) if (!g.done) return g;
+    return null;
+  }
+
+  function checkDaily() {
+    if (!S.daily) return;
+    let changed = false;
+    for (const g of S.daily.goals) {
+      if (g.done) continue;
+      if (dailyProgress(g) >= g.n) {
+        g.done = true;
+        changed = true;
+        grantCoins(DAILY_REWARD);
+        addXp(12);
+        Sfx.level();
+        toast('هدف النهاردة خلص: ' + g.text + ' (+' + DAILY_REWARD + ' عملة)', 'gold');
+      }
+    }
+    if (changed && S.daily.goals.every((x) => x.done) && !S.daily.bonus) {
+      S.daily.bonus = true;
+      grantCoins(DAILY_BONUS);
+      Sfx.gift();
+      toast('كل أهداف النهاردة خلصت — مكافأة +' + DAILY_BONUS + ' عملة', 'gold');
+    }
+    if (changed) { updateHud(); saveGame(); }
+  }
+
+  // A new day is a gift, not a debt: the streak only ever adds coins.
+  function touchStreak() {
+    if (!S.streak || typeof S.streak !== 'object') S.streak = { days: 0, last: '' };
+    const today = dayKey();
+    if (S.streak.last === today) return;
+    const cont = S.streak.last === yesterdayKey();
+    S.streak.days = cont ? (S.streak.days || 0) + 1 : 1;
+    S.streak.last = today;
+    const gift = 8 + Math.min(S.streak.days, 7) * 3;
+    grantCoins(gift);
+    setTimeout(() => {
+      toast(S.streak.days > 1
+        ? ('يوم ' + S.streak.days + ' ورا بعض — هدية النهاردة +' + gift + ' عملة')
+        : ('أهلاً بيك النهاردة — +' + gift + ' عملة'), 'gold');
+    }, 1400);
+    saveGame();
+  }
+
+  const ACH = [
+    { id: 'first', name: 'أول عملة', desc: 'جمعت أول عملة في المدينة', of: () => (S.stats.earned || 0) > 0 },
+    { id: 'coins100', name: 'مية عملة', desc: 'وصل رصيدك 100 عملة', of: () => (S.best || 0) >= 100 },
+    { id: 'coins500', name: 'خمسمية', desc: 'وصل رصيدك 500 عملة', of: () => (S.best || 0) >= 500 },
+    { id: 'begs10', name: 'ابن البلد', desc: 'طلبت من 10 ناس', of: () => (S.stats.begs || 0) >= 10 },
+    { id: 'begs50', name: 'وش معروف', desc: 'طلبت من 50 واحد', of: () => (S.stats.begs || 0) >= 50 },
+    { id: 'zones4', name: 'لفيت المدينة', desc: 'زرت المناطق الأربعة', of: () => Object.keys(S.seen || {}).length >= 4 },
+    { id: 'lvl5', name: 'مستوى 5', desc: 'وصلت للمستوى الخامس', of: () => (S.level || 1) >= 5 },
+    { id: 'lvl10', name: 'مستوى 10', desc: 'وصلت للمستوى العاشر', of: () => (S.level || 1) >= 10 },
+    { id: 'missions3', name: 'شغل خلص', desc: 'خلصت 3 مهام لأبو خليل', of: () => Object.keys(S.missions || {}).length >= 3 },
+    { id: 'gift1', name: 'وصلتك هدية', desc: 'لاعب بعتلك هدية', of: () => (S.stats.gifts || 0) >= 1 },
+    { id: 'streak3', name: '3 أيام ورا بعض', desc: 'لعبت 3 أيام متتالية', of: () => ((S.streak && S.streak.days) || 0) >= 3 }
+  ];
+
+  function checkAch() {
+    if (!S.ach) S.ach = {};
+    let got = 0;
+    for (const a of ACH) {
+      if (S.ach[a.id]) continue;
+      let hit = false;
+      try { hit = !!a.of(); } catch (e) { hit = false; }
+      if (!hit) continue;
+      S.ach[a.id] = true;
+      got += 1;
+      grantCoins(10);
+      toast('إنجاز: ' + a.name + ' (+10 عملة)', 'gold');
+    }
+    if (got) { Sfx.gift(); updateHud(); saveGame(); }
+  }
+
+  // A gentle break reminder: it appears, it does not block play, and it never
+  // takes anything away for closing the game.
+  let sessionSecs = 0;
+  let breakNext = 20 * 60;
+  function tickBreak(dt) {
+    sessionSecs += dt;
+    if (sessionSecs >= breakNext) {
+      breakNext = sessionSecs + 20 * 60;
+      const p = document.getElementById('break-panel');
+      if (p) p.classList.add('on');
+      Sfx.good();
+    }
+  }
+
   /* ------------------------------ toasts ------------------------------ */
   const toastWrap = document.getElementById('toasts');
   function toast(text, kind) {
@@ -1119,10 +1289,25 @@
   }
 
   /* ------------------------------ economy ----------------------------- */
-  function addCoins(n) {
+  function grantCoins(n) {
     S.coins = Math.max(0, S.coins + n);
     if (n > 0) S.stats.earned += n;
     if (S.coins > S.best) S.best = S.coins;
+  }
+
+  function addCoins(n) {
+    S.coins = Math.max(0, S.coins + n);
+    if (n > 0) {
+      S.stats.earned += n;
+      if (!S.today) S.today = { coins: 0, begs: 0, mission: 0, gifts: 0, zones: {} };
+      S.today.coins = (S.today.coins || 0) + n;
+    }
+    if (S.coins > S.best) S.best = S.coins;
+  }
+
+  function bumpToday(k) {
+    if (!S.today) S.today = { coins: 0, begs: 0, mission: 0, gifts: 0, zones: {} };
+    S.today[k] = (S.today[k] || 0) + 1;
   }
   function addXp(n) {
     if (n <= 0) return;
@@ -1144,6 +1329,7 @@
       if (S.missions[m.id]) continue;
       if (m.of(S) >= m.goal) {
         S.missions[m.id] = true;
+        bumpToday('mission');
         addCoins(m.reward);
         if (m.xp) addXp(m.xp);
         Sfx.level();
@@ -1231,6 +1417,7 @@
         addCoins(amount);
         addXp(7);
         S.stats.begs += 1;
+        bumpToday('begs');
         pushFloat(ped.x, ped.y - 40, '+' + amount, '#ffd75e');
         spawnParts(ped.x, ped.y - 30, '#ffd75e', 7);
         Sfx.coin();
@@ -2322,6 +2509,13 @@
       : 'كل المهام خلصت 🎉';
     $('btn-beg').classList.toggle('cool', player.begCool > 0 || S.energy < 8);
     paintZoneBadge();
+    const dl = $('hud-daily');
+    if (dl) {
+      const nd = nextDaily();
+      const txt = !S.daily ? '' : (nd ? ('هدف النهاردة: ' + nd.text + ' — ' + Math.min(nd.n, dailyProgress(nd)) + '/' + nd.n)
+        : 'أهداف النهاردة خلصت ✓');
+      if (dl.textContent !== txt) dl.textContent = txt;
+    }
   }
 
   function paintZoneBadge() {
@@ -2389,6 +2583,37 @@
     }
   }
 
+  function renderAch() {
+    const box = $('ach-list');
+    if (!box) return;
+    box.innerHTML = '';
+    if (!S.ach) S.ach = {};
+    const got = ACH.filter((a) => S.ach[a.id]).length;
+    const head = $('ach-count');
+    if (head) head.textContent = got + ' / ' + ACH.length;
+    for (const a of ACH) {
+      const on = !!S.ach[a.id];
+      const row = document.createElement('div');
+      row.className = 'ach-row' + (on ? ' on' : '');
+      const ic = document.createElement('div');
+      ic.className = 'ach-ic';
+      ic.textContent = on ? '🏅' : '🔒';
+      const main = document.createElement('div');
+      main.className = 'ach-main';
+      const nm = document.createElement('div');
+      nm.className = 'ach-name';
+      nm.textContent = a.name;
+      const ds = document.createElement('div');
+      ds.className = 'ach-desc';
+      ds.textContent = a.desc;
+      main.appendChild(nm); main.appendChild(ds);
+      row.appendChild(ic); row.appendChild(main);
+      box.appendChild(row);
+    }
+    const st = $('ach-streak');
+    if (st) st.textContent = 'أيام ورا بعض: ' + ((S.streak && S.streak.days) || 0);
+  }
+
   function renderMissions() {
     el.missionsList.innerHTML = '';
     for (const m of MISSIONS) {
@@ -2434,6 +2659,7 @@
       if (id === 'modal-missions') renderMissions();
       if (id === 'modal-watch') renderWatchList();
       if (id === 'modal-travel') renderTravelList();
+      if (id === 'modal-ach') renderAch();
       m.classList.add('open');
       paused = id === 'modal-pause';
     } else {
@@ -2508,6 +2734,10 @@
     refreshMenu();
     showScreen('screen-menu');
   };
+  const achBtn = $('btn-pause-ach');
+  if (achBtn) achBtn.onclick = () => toggleModal('modal-ach');
+  const breakOk = $('break-ok');
+  if (breakOk) breakOk.onclick = () => { const p = $('break-panel'); if (p) p.classList.remove('on'); };
   $('btn-pause-how').onclick = () => {
     for (const m of document.querySelectorAll('.modal.open')) m.classList.remove('open');
     paused = false;
@@ -2586,6 +2816,12 @@
     player.x = world.spawn.x;
     player.y = world.spawn.y;
     if (isNew) player.energy = S.energy = S.maxEnergy;
+    if (!S.seen) S.seen = {};
+    S.seen[ZONE.id] = 1;
+    rollDaily();
+    if (S.today) S.today.zones[ZONE.id] = 1;
+    touchStreak();
+    checkAch();
     cam.x = clamp(player.x - viewW / 2, 0, Math.max(0, WORLD.w - viewW));
     cam.y = clamp(player.y - viewH / 2, 0, Math.max(0, WORLD.h - viewH));
     running = true;
@@ -2657,6 +2893,9 @@
       }
       hudT += dt;
       if (hudT > 0.12) { hudT = 0; updateHud(); }
+      tickBreak(dt);
+      frame.retT = (frame.retT || 0) + dt;
+      if (frame.retT > 0.6) { frame.retT = 0; checkDaily(); checkAch(); }
     }
     requestAnimationFrame(frame);
   }
@@ -2778,6 +3017,11 @@
     net: () => (window.Net ? { status: window.Net.status, id: window.Net.id, room: window.Net.room, zone: window.Net.zone, players: Array.from(window.Net.players.values()).map((p) => ({ id: p.id, name: p.name, zone: p.zone || 'center', x: Math.round(p.x), y: Math.round(p.y) })) } : null),
     zone: () => ({ id: ZONE.id, name: ZONE.name, style: ZONE.style, w: WORLD.w, h: WORLD.h, roadsX: ROADS_X, roadsY: ROADS_Y, spawn: world.spawn, station: world.station, buildings: world.buildings.length, peds: world.peds.length, cars: world.cars.length, coins: world.coins.length, questGiver: !!world.questGiver }),
     zones: () => ZONE_ORDER.map((id) => ({ id: id, name: ZONES[id].name })),
+    daily: () => (S.daily ? { day: S.daily.day, bonus: S.daily.bonus, goals: S.daily.goals.map((g) => ({ text: g.text, k: g.k, n: g.n, done: g.done, prog: dailyProgress(g) })) } : null),
+    streak: () => ({ days: (S.streak && S.streak.days) || 0, last: (S.streak && S.streak.last) || '' }),
+    ach: () => ({ got: ACH.filter((a) => S.ach && S.ach[a.id]).map((a) => a.id), total: ACH.length }),
+    rollDaily: () => { rollDaily(); return S.daily; },
+    seen: () => Object.keys(S.seen || {}),
     travel: (id) => { travelTo(id); return ZONE.id; },
     nearStation: () => nearStation(),
     stationOpen: () => { const p = document.getElementById('travel-panel'); return !!p && p.classList.contains('on'); },

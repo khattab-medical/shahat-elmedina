@@ -197,8 +197,26 @@ body.mode3d #cv{display:none}
 .travel-row:disabled{opacity:.6;cursor:default}
 .travel-row.here{border-color:rgba(255,215,94,.5)}
 
+/* ---------- daily goal, achievements, break reminder ---------- */
+.hm-daily{font-size:10.5px;color:#ffe9a8;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ach-list{display:flex;flex-direction:column;gap:6px;margin-top:10px;max-height:52vh;overflow:auto}
+.ach-row{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;
+  background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);opacity:.6}
+.ach-row.on{opacity:1;border-color:rgba(255,215,94,.45);background:rgba(255,215,94,.08)}
+.ach-ic{font-size:18px;line-height:1}
+.ach-main{flex:1;min-width:0}
+.ach-name{font:700 13px/1.3 Tahoma,sans-serif;color:var(--txt)}
+.ach-desc{font:600 11px/1.4 Tahoma,sans-serif;color:var(--dim)}
+.hosp-panel.brk{bottom:150px;border-color:rgba(120,220,160,.45)}
+.hosp-panel.brk .hp-title{color:#d6ffe4}
+
 @media (max-width:420px){
   .zone-badge{top:calc(78px + 82px + env(safe-area-inset-top,0px))}
+  .hud-top{gap:6px}
+  .pill{padding:6px 9px;font-size:14px}
+  .pill.clock b{font-size:13px}
+  .lvl{min-width:88px}
+  .lvl-row{font-size:10px}
   .title{font-size:30px}
   .minimap{width:96px;height:78px}
   .hud-missions{max-width:56%;font-size:12px}
