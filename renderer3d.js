@@ -431,18 +431,18 @@ function buildBridge(b) {
   const concrete = new THREE.MeshLambertMaterial({ color: 0xb6b0a3 });
   const dark = new THREE.MeshLambertMaterial({ color: 0x8d8879 });
   const deck = new THREE.Mesh(new THREE.BoxGeometry((b.halfW * 2) / PX, 0.9, (b.halfD * 2) / PX), concrete);
-  deck.position.y = 5.6;
+  deck.position.y = 10.6;
   g.add(deck);
   const rail = new THREE.Mesh(new THREE.BoxGeometry((b.halfW * 2) / PX, 0.7, 0.18), dark);
-  rail.position.set(0, 6.4, (b.halfD / PX) - 0.1);
+  rail.position.set(0, 11.4, (b.halfD / PX) - 0.1);
   g.add(rail);
   const rail2 = rail.clone();
   rail2.position.z = -(b.halfD / PX) + 0.1;
   g.add(rail2);
   for (const dx of [-1, 1]) for (const dz of [-1, 1]) {
     const px = dx * ((b.halfW / PX) - 1.2), pz = dz * ((b.halfD / PX) - 1.0);
-    const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.62, 5.2, 8), dark);
-    pil.position.set(px, 2.6, pz);
+    const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.62, 10.2, 8), dark);
+    pil.position.set(px, 5.1, pz);
     g.add(pil);
   }
   g.position.set(b.x / PX, 0, b.y / PX);

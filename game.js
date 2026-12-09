@@ -631,7 +631,7 @@
     world.groups = [];
     if (style === 'city') {
       const bx = ROADS_X[0], by = (ROADS_Y[0] + ROADS_Y[1]) / 2;
-      world.bridge = { x: bx, y: by, halfW: 235, halfD: 96, deckY: 10 };
+      world.bridge = { x: bx, y: by, halfW: 235, halfD: 96, deckY: 11 };
       const GROUPS = [
         {
           id: 'g0', name: 'عيال الكوبري', side: 1, dy: -46,
@@ -2653,7 +2653,7 @@
   function updateStationPanel() {
     const panel = $('travel-panel');
     if (!panel) return;
-    const near = nearStation() && !document.querySelector('.modal.open');
+    const near = nearStation() && !document.querySelector('.modal.open') && !nearestGroup(115);
     if (near !== panel.classList.contains('on')) panel.classList.toggle('on', near);
     if (near) {
       const here = $('travel-here');
