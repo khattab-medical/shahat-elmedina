@@ -1704,7 +1704,7 @@
 
   /* -------------------------------- share ----------------------------- */
   function shareGame() {
-    const url = location.origin + location.pathname;
+    const url = (location.origin + location.pathname).replace(/index\.html$/, '');
     if (navigator.share) {
       navigator.share({ title: 'شحات المدينة', text: 'العب معايا في شحات المدينة', url: url }).catch(() => {});
       return;
