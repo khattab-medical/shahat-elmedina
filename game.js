@@ -130,7 +130,8 @@
       } catch (e) { this.ctx = null; this.ready = false; }
     },
 
-    samples: {}, sampleList: ['amb-city', 'horn', 'pass-horn', 'coin', 'step-ground'],
+    samples: {}, sampleList: ['amb-city', 'horn', 'pass-horn', 'coin', 'step-ground', 'engine-idle', 'market-chatter', 'step-stone-1', 'step-stone-2', 'step-asphalt-1', 'step-asphalt-2', 'thud'],
+    loops: {},
     loading: false, bed: null, synthBed: null,
     loadSamples() {
       if (this.loading || !this.ctx) return;
@@ -142,9 +143,18 @@
           .then((buf) => {
             this.samples[n] = buf;
             if (n === 'amb-city') this.startSampleBed(buf);
+            if (n === 'engine-idle' || n === 'market-chatter') this.startLoop(n, buf);
           })
           .catch(() => {});
       }
+    },
+    // a looping recording whose loudness is set every frame from what is near the player
+    startLoop(name, buf) {
+      if (this.loops[name] || !this.ctx) return;
+      const s = this.ctx.createBufferSource(); s.buffer = buf; s.loop = true;
+      const g = this.ctx.createGain(); g.gain.value = 0;
+      s.connect(g); g.connect(this.ambBus); s.start();
+      this.loops[name] = g;
     },
     play(name, vol, rate) {
       if (!this.ready || !this.on || !this.samples[name]) return false;
@@ -279,6 +289,9 @@
       const f = surface === 'road' ? 760 : surface === 'pave' ? 1450 : 620;
       const v = (loud || 1);
       if (surface === 'ground' && this.play('step-ground', 0.2 * v, 0.9 + Math.random() * 0.2)) return;
+      const k = 1 + Math.floor(Math.random() * 2);
+      if (surface === 'pave' && this.play('step-stone-' + k, 0.35 * v, 0.95 + Math.random() * 0.1)) return;
+      if (surface === 'road' && this.play('step-asphalt-' + k, 0.4 * v, 0.95 + Math.random() * 0.1)) return;
       this.nz(0.05 * v, 0.075, 'bandpass', f, 1.1);
       this.nz(0.028 * v, 0.05, 'lowpass', 320, 0.7);
     },
@@ -308,6 +321,15 @@
           if (d < 640) near.push({ c, d });
         }
         near.sort((a, b) => a.d - b.d);
+        if (this.loops['engine-idle']) {
+          const nd = near[0] ? near[0].d : 9999;
+          this.loops['engine-idle'].gain.setTargetAtTime(Math.min(0.22, 0.5 / (1 + nd / 120)) * (near[0] ? 1 : 0), t, 0.3);
+        }
+        if (this.loops['market-chatter'] && world.peds) {
+          let np = 0;
+          for (const q of world.peds) if (Math.hypot(q.x - pl.x, q.y - pl.y) < 260) np++;
+          this.loops['market-chatter'].gain.setTargetAtTime(Math.min(0.3, np * 0.035), t, 0.6);
+        }
         for (let i = 0; i < 4; i++) {
           const v = this.engineVoice(i), n = near[i];
           if (!n) { v.g.gain.setTargetAtTime(0, t, 0.2); continue; }
@@ -374,7 +396,7 @@
       this.tone(392, 0.26, 'sawtooth', v); this.tone(466, 0.24, 'sawtooth', v * 0.8, 0, 0.012);
     },
     passingHorn(vol) { if (this.play('pass-horn', Math.min(0.35, vol), 0.9 + Math.random() * 0.2)) return false; return true; },
-    hit() { this.nz(0.15, 0.18, 'lowpass', 260, 0.8); this.tone(92, 0.3, 'sine', 0.11, 46); },
+    hit() { this.play('thud', 0.7, 0.95 + Math.random() * 0.1); this.nz(0.15, 0.18, 'lowpass', 260, 0.8); this.tone(92, 0.3, 'sine', 0.11, 46); },
     fall() { this.nz(0.07, 0.3, 'bandpass', 520, 0.7); this.tone(150, 0.24, 'sine', 0.06, 58, 0.12); },
     getup() { this.nz(0.04, 0.16, 'bandpass', 900, 1); this.tone(220, 0.16, 'sine', 0.045, 300, 0.05); },
     travel() { this.nz(0.22, 0.42, 'lowpass', 760, 0.7); this.tone(170, 0.4, 'sine', 0.05, 250, 0.05); this.tone(392, 0.3, 'triangle', 0.03, 0, 0.26); }
