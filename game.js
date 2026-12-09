@@ -479,6 +479,7 @@
     LINES = walkLines();
     INTERSECTIONS.length = 0;
     for (const x of ROADS_X) for (const y of ROADS_Y) INTERSECTIONS.push({ x, y });
+    world.junctions = INTERSECTIONS;
     world.zone = ZONE.id;
     world.style = ZONE.style;
     world.ground = ZONE.ground;
@@ -2974,6 +2975,7 @@
     last = now;
     const dt = Math.min(0.05, raw > 0 ? raw : 0.016);
     world.lightT += dt;
+    world.lightPhase = lightState();
     if (running && !paused) {
       if (window.Net && window.Net.status === 'online') {
         const here = window.Net.countHere();

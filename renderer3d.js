@@ -412,6 +412,7 @@ function buildCity(world) {
     R.cityGroup.add(water);
   }
   if (world.bridge) buildBridge(world.bridge);
+  if (world.junctions && world.junctions.length) buildSignals(world);
   if (world.station) buildStation(world.station);
   buildNightGlow(world);
 }
@@ -423,6 +424,34 @@ const ZONE3D = {
   housing: { towers: 0, maxH: 19, models: () => R.models.houses },
   village: { towers: 0, maxH: 8, models: () => R.models.huts }
 };
+
+// Traffic lights standing at the corners of every junction, so the red the
+// cars obey is a thing you can see. Colour comes from the game's own phase.
+function buildSignals(world) {
+  R.signalLamps = [];
+  const poleMat = new THREE.MeshLambertMaterial({ color: 0x4a4f55 });
+  for (const j of world.junctions) {
+    const corners = [[97, 97, 'ns'], [-97, -97, 'ns'], [97, -97, 'ew'], [-97, 97, 'ew']];
+    for (const [dx, dy, axis] of corners) {
+      const g = new THREE.Group();
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 4.6, 6), poleMat);
+      pole.position.y = 2.3;
+      g.add(pole);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.3, 0.55), poleMat);
+      head.position.y = 4.9;
+      g.add(head);
+      const mat = new THREE.MeshBasicMaterial({ color: 0x3a3f45 });
+      for (let i = 0; i < 3; i++) {
+        const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), i === 1 ? mat : new THREE.MeshBasicMaterial({ color: 0x2a2e33 }));
+        lamp.position.set(0, 5.35 - i * 0.42, 0.3);
+        g.add(lamp);
+      }
+      g.position.set((j.x + dx) / PX, 0, (j.y + dy) / PX);
+      R.cityGroup.add(g);
+      R.signalLamps.push({ mat, axis, color: 0 });
+    }
+  }
+}
 
 // The underpass: a concrete deck over the road, with the shade under it left
 // open as a place to sit.
@@ -856,6 +885,13 @@ function frame(dt) {
   if (!R.ready || !G) return;
   if (!G.stamp || !G.world || !G.world.buildings || !G.world.buildings.length) return;
   if (G.stamp !== R.stamp) buildFor(G);
+  const ph = G.world && G.world.lightPhase;
+  if (ph && R.signalLamps) {
+    for (const s of R.signalLamps) {
+      const c = ph[s.axis] === 'green' ? 0x35d07f : ph[s.axis] === 'yellow' ? 0xf2c14e : 0xe0554b;
+      if (s.color !== c) { s.color = c; s.mat.color.setHex(c); }
+    }
+  }
   const hour = (G.state.time || 0) * 24;
   applyTime(hour);
   syncActors(dt, G);
