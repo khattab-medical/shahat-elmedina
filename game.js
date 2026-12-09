@@ -2039,6 +2039,8 @@
     watchId: () => watchId,
     penetration: () => playerPenetration(),
     hearts: () => ({ hearts: S.hearts, max: S.maxHearts, dead: !!player.dead }),
+    speed: () => Math.round(playerSpeed()),
+    roads: () => ({ x: ROADS_X, y: ROADS_Y, half: ROAD_HALF }),
     hurt: () => { if (!player.dead) knockPlayer({ axis: 'h', dir: 1 }, { x: player.x - 40, y: player.y - 30, w: 80, h: 60 }); },
     hospital: () => (world.hospital ? { x: Math.round(world.hospital.doorX), y: Math.round(world.hospital.doorY), cx: Math.round(world.hospital.cx), cy: Math.round(world.hospital.cy) } : null),
     heal: () => healAtHospital(),
