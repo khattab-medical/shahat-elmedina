@@ -74,8 +74,7 @@ marked in the code and are the next candidates for real recordings.
 
 ## More recorded sound (audio/*.ogg, from OpenGameArt)
 
-Cut, re-pitched where noted and re-encoded to Opus mono 24 kHz. Not yet
-recorded: hospital room tone (no licence-clean source found; stays synthetic).
+Cut, re-pitched where noted and re-encoded to Opus mono 24 kHz.
 
 | file | source | licence |
 | --- | --- | --- |
@@ -84,6 +83,7 @@ recorded: hospital room tone (no licence-clean source found; stays synthetic).
 | audio/step-asphalt-1/2.ogg | same pack, slowed 14% and low-passed to sound heavier | CC0 |
 | audio/market-chatter.ogg | "Crowd Shouting/Speaking Ambience", opengameart.org/content/crowd-shoutingspeaking-ambience (first 20 s) | CC0 |
 | audio/thud.ogg | "Metal Impact Sounds" thud2.wav, opengameart.org/content/metal-impact-sounds | CC0 |
+| audio/hospital-room.ogg | "Air conditioner hum (Gravity Sound).wav", Wikimedia Commons, https://commons.wikimedia.org/wiki/File:Air_conditioner_hum_(Gravity_Sound).wav — 12 s cut, low-passed, mono 24 kHz Opus. Author: Gravity Sound. Plays under the hospital screen and faintly at the hospital door. | CC BY 4.0 (attribution required) |
 
 ## Ideas taken from open-source projects
 
