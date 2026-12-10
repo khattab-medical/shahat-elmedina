@@ -130,7 +130,7 @@
       } catch (e) { this.ctx = null; this.ready = false; }
     },
 
-    samples: {}, sampleList: ['amb-city', 'horn', 'pass-horn', 'coin', 'step-ground', 'engine-idle', 'market-chatter', 'step-stone-1', 'step-stone-2', 'step-asphalt-1', 'step-asphalt-2', 'thud'],
+    samples: {}, sampleList: ['amb-city', 'horn', 'pass-horn', 'coin', 'step-ground', 'engine-idle', 'market-chatter', 'step-stone-1', 'step-stone-2', 'step-asphalt-1', 'step-asphalt-2', 'thud', 'hospital-room'],
     loops: {},
     loading: false, bed: null, synthBed: null,
     loadSamples() {
@@ -143,7 +143,7 @@
           .then((buf) => {
             this.samples[n] = buf;
             if (n === 'amb-city') this.startSampleBed(buf);
-            if (n === 'engine-idle' || n === 'market-chatter') this.startLoop(n, buf);
+            if (n === 'engine-idle' || n === 'market-chatter' || n === 'hospital-room') this.startLoop(n, buf);
           })
           .catch(() => {});
       }
@@ -329,6 +329,16 @@
           let np = 0;
           for (const q of world.peds) if (Math.hypot(q.x - pl.x, q.y - pl.y) < 260) np++;
           this.loops['market-chatter'].gain.setTargetAtTime(Math.min(0.3, np * 0.035), t, 0.6);
+        }
+        // the hospital room tone: the recording sits under the hospital screen,
+        // and stays faint as you walk up to the door, so it reads as indoors
+        if (this.loops['hospital-room']) {
+          const hm = document.getElementById('modal-hospital');
+          const inside = !!(hm && hm.classList.contains('open'));
+          const hh = world.hospital;
+          const hd = hh ? Math.hypot(hh.doorX - pl.x, hh.doorY - pl.y) : 9999;
+          const want = inside ? 0.42 : (hd < 240 ? 0.12 * (1 - hd / 240) : 0);
+          this.loops['hospital-room'].gain.setTargetAtTime(want, t, 0.5);
         }
         for (let i = 0; i < 4; i++) {
           const v = this.engineVoice(i), n = near[i];
@@ -3310,6 +3320,8 @@
       amb: Sfx.ambBus ? +Sfx.ambBus.gain.value.toFixed(3) : null,
       mus: Sfx.musBus ? +Sfx.musBus.gain.value.toFixed(3) : null,
       engines: Sfx.eng.filter((e) => e.g.gain.value > 0.002).length,
+      loops: Object.keys(Sfx.loops || {}).reduce((o, k) => { o[k] = +Sfx.loops[k].gain.value.toFixed(3); return o; }, {}),
+      samples: Object.keys(Sfx.samples || {}),
       samples: Object.keys(Sfx.samples).length, bed: !!Sfx.bed,
       ducked: Sfx.ducked
     }),
